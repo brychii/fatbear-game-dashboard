@@ -57,6 +57,7 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
     // --- The world: the game's own Salmon Rapids river (waterfall, rapids,
     // banks and cliffs), exported from the game's files. Its colours are
     // stored per corner of each face rather than as materials. ---
+    let foam: THREE.Object3D | null = null // the river's white foam and rapids streaks, animated below
     const world = new GLTFLoader()
     world.load('/models/SalmonRapids.glb', (gltf) => {
       if (disposed) return
@@ -65,7 +66,8 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
         if (!(object instanceof THREE.Mesh)) return
         const soft = object.name.startsWith('Soft') // pond ripples and the dirt trail are see-through
         object.material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: soft, opacity: soft ? 0.5 : 1 })
-        if (!soft) ground = object
+        if (object.name.startsWith('Ground')) ground = object
+        if (object.name.startsWith('Foam')) foam = object
         // The stored colours are everyday screen colours (sRGB); convert each
         // one to the linear values Three.js lights with, or they look washed out.
         const colors = object.geometry.getAttribute('color')
@@ -149,10 +151,37 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
         ),
       )
 
-    // Salmon that leap along the river. Clicking one feeds it to the bear.
-    // `cycle` counts its leaps; a caught fish stays hidden until its next leap.
-    interface Jumper { fish: THREE.Object3D; offset: number; lane: number; golden: boolean; cycle: number; caughtCycle: number }
-    const jumpers: Jumper[] = []
+    // Salmon behave the way they do in the game: each one swims just under
+    // the surface on a wandering course, leaves ripples, and every few
+    // seconds leaps forward out of the water in an arc.
+    interface Fish {
+      model: THREE.Object3D
+      golden: boolean
+      x: number
+      z: number
+      heading: number // the direction it is swimming, as an angle
+      target: number // the direction it is turning towards
+      nextTurn: number
+      nextLeap: number
+      leap: { start: number; fromX: number; fromZ: number; length: number } | null
+      sink: number // 0 at the surface, 1 deep out of sight
+      away: boolean // true while it is hiding below (after being caught, or a golden one between visits)
+      back: number // when a hidden fish comes back up
+      lastRipple: number
+    }
+    const school: Fish[] = []
+    const SURFACE = 0.6 // height of the water where the bear stands
+    const LEAP = { length: 7.5, height: 4.2, seconds: 0.85 }
+    // Open water: inside the banks and not under the bear.
+    const inWater = (x: number, z: number, clear: number) => Math.abs(x) < 16 && z > -19 && z < 9 && Math.hypot(x, z) > clear
+    const randomSpot = (clear: number) => {
+      for (let tries = 0; tries < 30; tries++) {
+        const x = (Math.random() - 0.5) * 32
+        const z = -19 + Math.random() * 28
+        if (inWater(x, z, clear)) return { x, z }
+      }
+      return { x: 12, z: 4 }
+    }
     let snack: THREE.Object3D | null = null
     let goldSnack: THREE.Object3D | null = null
     let pet: THREE.Object3D | null = null
@@ -165,14 +194,18 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
       gold.traverse((object) => {
         if (object instanceof THREE.Mesh) object.material = new THREE.MeshLambertMaterial({ color: 0xffc928, emissive: 0x6b4700 })
       })
-      for (let i = 0; i < 3; i++) {
-        const fish = salmon.clone()
-        scene.add(fish)
-        jumpers.push({ fish, offset: i * 1.3, lane: [-7, 6, 10][i], golden: false, cycle: 0, caughtCycle: -1 })
+      for (let i = 0; i < 5; i++) {
+        const golden = i === 4
+        const model = golden ? gold.clone() : salmon.clone()
+        scene.add(model)
+        const spot = randomSpot(7)
+        const heading = Math.random() * Math.PI * 2
+        school.push({
+          model, golden, x: spot.x, z: spot.z, heading, target: heading,
+          nextTurn: 0, nextLeap: 1.5 + i * 0.9, leap: null,
+          sink: golden ? 1 : 0, away: golden, back: golden ? 6 : 0, lastRipple: 0,
+        })
       }
-      const rare = gold.clone()
-      scene.add(rare)
-      jumpers.push({ fish: rare, offset: 0.7, lane: 2, golden: true, cycle: 0, caughtCycle: -1 })
 
       snack = salmon.clone()
       goldSnack = gold.clone()
@@ -251,6 +284,46 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
     }
     const splash = (at: THREE.Vector3, power: number) => burst(droplets, at, power)
 
+    // Ripples: flat rings on the water that widen and fade.
+    const ripples = Array.from({ length: 18 }, () => {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.75, 1, 20),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }),
+      )
+      ring.rotation.x = -Math.PI / 2
+      ring.visible = false
+      scene.add(ring)
+      return { ring, life: 0, size: 1 }
+    })
+    let nextRipple = 0
+    const ripple = (x: number, z: number, size: number) => {
+      const r = ripples[nextRipple++ % ripples.length]
+      r.ring.position.set(x, SURFACE + 0.06, z)
+      r.life = 1
+      r.size = size
+      r.ring.visible = true
+    }
+
+    // Moving water: white streaks that drift downstream past the bear, and
+    // streaks that fall down the face of the waterfall behind it.
+    const streak = (w: number, h: number, d: number) => {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }),
+      )
+      scene.add(mesh)
+      return mesh
+    }
+    const current = Array.from({ length: 30 }, () => {
+      const mesh = streak(0.22, 0.04, 1.4 + Math.random() * 2.2)
+      mesh.position.set((Math.random() - 0.5) * 34, SURFACE + 0.05, -22 + Math.random() * 34)
+      return { mesh, speed: 4.5 + Math.random() * 3.5 }
+    })
+    const falls = Array.from({ length: 22 }, () => {
+      const mesh = streak(0.45, 4 + Math.random() * 6, 0.15)
+      return { mesh, x: -15 + Math.random() * 11, drop: Math.random(), speed: 0.35 + Math.random() * 0.25 }
+    })
+
     // --- Catching fish: a click on the scene is turned into a ray from the
     // camera, and a leaping salmon close enough to that ray is caught. ---
     const raycaster = new THREE.Raycaster()
@@ -259,17 +332,22 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
       const rect = renderer.domElement.getBoundingClientRect()
       pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
       raycaster.setFromCamera(pointer, camera)
-      return jumpers.find((j) => j.fish.visible && j.fish.position.y > -0.5 && raycaster.ray.distanceToPoint(j.fish.position) < 2.6)
+      return school.find((fish) => !fish.away && fish.sink < 0.3 && raycaster.ray.distanceToPoint(fish.model.position) < 2.6)
     }
     const onPointerDown = (event: PointerEvent) => {
       const caught = fishUnder(event)
       if (!caught) return
-      caught.caughtCycle = caught.cycle
-      caught.fish.visible = false
-      queue.push({ from: caught.fish.position.clone(), golden: caught.golden })
+      // The caught fish is gone; a new one swims up somewhere else shortly.
+      queue.push({ from: caught.model.position.clone(), golden: caught.golden })
+      caught.away = true
+      caught.sink = 1
+      caught.leap = null
+      caught.back = clock.elapsedTime + (caught.golden ? 14 + Math.random() * 10 : 2.5)
+      caught.model.visible = false
     }
+    // The cursor is a bear paw; it changes to a grabbing paw over a fish.
     const onPointerMove = (event: PointerEvent) => {
-      renderer.domElement.style.cursor = fishUnder(event) ? 'pointer' : ''
+      renderer.domElement.classList.toggle('can-catch', fishUnder(event) !== undefined)
     }
     renderer.domElement.addEventListener('pointerdown', onPointerDown)
     renderer.domElement.addEventListener('pointermove', onPointerMove)
@@ -370,17 +448,120 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
         if (d.life <= 0 || d.drop.position.y < -1) d.drop.visible = false
       })
 
-      jumpers.forEach((jumper) => {
-        const { fish, offset, lane, golden } = jumper
-        const progress = (t * 0.4 + offset) / 2.6
-        jumper.cycle = Math.floor(progress)
-        const phase = progress - jumper.cycle // 0 to 1, then repeats
-        fish.position.set(-19 + phase * 38, Math.sin(phase * Math.PI) * 7 - 2, lane) // bank to bank
-        fish.rotation.z = Math.cos(phase * Math.PI) * 0.9
-        // A caught fish is gone until its next leap. The golden one is rare:
-        // it only shows up on every third leap.
-        fish.visible = jumper.cycle !== jumper.caughtCycle && (!golden || jumper.cycle % 3 === 0)
+      const bearClear = 4.5 + scale * 2 // fish keep this far from the bear's middle
+      school.forEach((fish) => {
+        const { model } = fish
+        // Hidden fish wait below, then come back up at a new spot.
+        if (fish.away) {
+          if (t < fish.back) return
+          const spot = randomSpot(bearClear + 2)
+          fish.x = spot.x
+          fish.z = spot.z
+          fish.away = false
+          fish.nextLeap = t + 1.5 + Math.random() * 2
+          // A golden salmon only stays a short while before diving again.
+          if (fish.golden) fish.back = t + 9
+        } else if (fish.golden && !fish.leap && t > fish.back) {
+          fish.away = true
+          fish.back = t + 12 + Math.random() * 10
+        }
+        fish.sink += ((fish.away ? 1 : 0) - fish.sink) * Math.min(1, delta * 3)
+        model.visible = fish.sink < 0.97
+
+        if (fish.leap) {
+          // In the air: forward along its heading, up and down in an arc,
+          // nose pointing along the path.
+          const u = (t - fish.leap.start) / LEAP.seconds
+          if (u >= 1) {
+            fish.x = fish.leap.fromX + Math.cos(fish.heading) * fish.leap.length
+            fish.z = fish.leap.fromZ + Math.sin(fish.heading) * fish.leap.length
+            fish.leap = null
+            ripple(fish.x, fish.z, 3.4)
+            ripple(fish.x, fish.z, 2)
+          } else {
+            const along = fish.leap.length * u
+            model.position.set(
+              fish.leap.fromX + Math.cos(fish.heading) * along,
+              SURFACE - 0.2 + 4 * LEAP.height * u * (1 - u),
+              fish.leap.fromZ + Math.sin(fish.heading) * along,
+            )
+            const climb = (4 * LEAP.height * (1 - 2 * u)) / fish.leap.length
+            model.rotation.set(0, -fish.heading, Math.atan(climb) + Math.sin(t * 34) * 0.12)
+            return
+          }
+        }
+
+        // Swimming: wander, turning a little at a time towards a new heading.
+        if (t >= fish.nextTurn) {
+          fish.nextTurn = t + 1 + Math.random() * 1.4
+          fish.target = fish.heading + (Math.random() - 0.5) * 2.6
+        }
+        const speed = fish.golden ? 5.5 : 3.6
+        let nx = fish.x + Math.cos(fish.heading) * speed * delta
+        let nz = fish.z + Math.sin(fish.heading) * speed * delta
+        if (!inWater(nx, nz, bearClear)) {
+          // A bank or the bear is ahead: steer for open water instead.
+          const spot = randomSpot(bearClear + 2)
+          fish.target = Math.atan2(spot.z - fish.z, spot.x - fish.x)
+          fish.nextTurn = t + 1.2
+          nx = fish.x
+          nz = fish.z
+        }
+        const turn = Math.atan2(Math.sin(fish.target - fish.heading), Math.cos(fish.target - fish.heading))
+        fish.heading += Math.max(-3.2 * delta, Math.min(3.2 * delta, turn))
+        fish.x = nx
+        fish.z = nz
+        // Its back shows just above the surface, and its body sways as it swims.
+        model.position.set(fish.x, SURFACE - 0.25 - fish.sink * 2.6, fish.z)
+        model.rotation.set(0, -fish.heading + Math.sin(t * 9 + fish.x) * 0.22, 0)
+        if (!fish.away && t - fish.lastRipple > 0.7) {
+          fish.lastRipple = t
+          ripple(fish.x, fish.z, 1.6)
+        }
+
+        // The leap, when the water ahead is clear.
+        if (!fish.away && fish.sink < 0.1 && t >= fish.nextLeap) {
+          fish.nextLeap = t + 2.6 + Math.random() * 3
+          const landX = fish.x + Math.cos(fish.heading) * LEAP.length
+          const landZ = fish.z + Math.sin(fish.heading) * LEAP.length
+          if (inWater(landX, landZ, bearClear)) {
+            fish.leap = { start: t, fromX: fish.x, fromZ: fish.z, length: LEAP.length }
+            ripple(fish.x, fish.z, 3)
+            splash(new THREE.Vector3(fish.x, SURFACE, fish.z), 0.5)
+          }
+        }
       })
+
+      // Ripples widen and fade.
+      ripples.forEach((r) => {
+        if (r.life <= 0) return
+        r.life -= delta * 1.1
+        const grown = 1 - r.life
+        r.ring.scale.setScalar(0.4 + grown * r.size)
+        ;(r.ring.material as THREE.MeshBasicMaterial).opacity = Math.max(0, r.life) * 0.55
+        if (r.life <= 0) r.ring.visible = false
+      })
+
+      // The current: streaks slide downstream and fade in and out at the ends.
+      current.forEach((c) => {
+        c.mesh.position.z += c.speed * delta
+        if (c.mesh.position.z > 12) {
+          c.mesh.position.z = -22
+          c.mesh.position.x = (Math.random() - 0.5) * 34
+        }
+        const along = (c.mesh.position.z + 22) / 34 // 0 upstream, 1 downstream
+        ;(c.mesh.material as THREE.MeshBasicMaterial).opacity = Math.sin(along * Math.PI) * 0.75
+      })
+      // The waterfall: streaks drop down its face, which leans back towards the top.
+      falls.forEach((f) => {
+        f.drop = (f.drop + f.speed * delta) % 1
+        const height = 1 - f.drop // 1 at the top, 0 at the pool
+        f.mesh.position.set(f.x, 9 + height * 68, -67.2 - height * 9)
+        ;(f.mesh.material as THREE.MeshBasicMaterial).opacity = Math.sin(f.drop * Math.PI) * 0.6
+      })
+      // The river's own foam bobs and slides a little, so it never sits still.
+      if (foam) foam.position.set(0, Math.sin(t * 2.1) * 0.05, Math.sin(t * 1.1) * 0.5)
+
       if (pet) {
         // The capybara waddles beside the bear, keeping clear as the bear grows.
         pet.position.set(-6 - scale * 2.5, Math.abs(Math.sin(t * 3)) * 0.25, 4)
@@ -412,7 +593,7 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
       ref={containerRef}
       className="bear-scene"
       role="img"
-      aria-label="The game's bear in a river. Salmon leap past; clicking one feeds it to the bear, which grows as it eats."
+      aria-label="The game's bear standing in a river with a waterfall behind it. Salmon swim and leap around it; clicking one feeds it to the bear, which grows as it eats."
     />
   )
 }
