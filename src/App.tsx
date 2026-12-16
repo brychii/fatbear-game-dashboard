@@ -1,19 +1,23 @@
 import { useCallback, useMemo, useState } from 'react'
 import { estimateEarnings } from './estimate'
 import { useLiveStats } from './hooks/useLiveStats'
+import { useGameTotals } from './hooks/useGameTotals'
 import { useMayor } from './hooks/useMayor'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { useStoreItems } from './hooks/useStoreItems'
 import { playEat } from './sound'
-import type { HatId, ItemKind, SortKey } from './types'
+import type { HatId, ItemKind, SortKey, TabId } from './types'
 import { Filters } from './components/Filters'
+import { FunStats } from './components/FunStats'
 import { Hero } from './components/Hero'
 import { ItemGrid } from './components/ItemGrid'
 import { LiveStats } from './components/LiveStats'
 import { MayorElection } from './components/MayorElection'
 import { PriceChart } from './components/PriceChart'
 import { RevenueEstimator } from './components/RevenueEstimator'
+import { Sales } from './components/Sales'
 import { SummaryCards } from './components/SummaryCards'
+import { Tabs } from './components/Tabs'
 import { Wardrobe } from './components/Wardrobe'
 
 // App owns all the state and passes it down to the components as props.
@@ -22,6 +26,10 @@ export default function App() {
   const { stats, status: statsStatus } = useLiveStats()
   const { items: storeItems, status: storeStatus } = useStoreItems()
   const { election, status: electionStatus } = useMayor()
+  const { totals, status: totalsStatus } = useGameTotals()
+
+  // Which tab of the lower half is showing.
+  const [tab, setTab] = useState<TabId>('live')
 
   // Filter settings reset on refresh, so plain useState is enough.
   const [search, setSearch] = useState('')
@@ -102,49 +110,61 @@ export default function App() {
 
       <Wardrobe hat={hat} onChange={setHat} />
 
-      <LiveStats stats={stats} status={statsStatus} />
+      <Tabs tab={tab} onChange={setTab} />
 
-      <MayorElection election={election} status={electionStatus} />
+      {tab === 'live' && (
+        <>
+          <LiveStats stats={stats} status={statsStatus} />
+          <FunStats totals={totals} status={totalsStatus} />
+          <MayorElection election={election} status={electionStatus} />
+        </>
+      )}
 
-      <div className="section-title">
-        <h2>Store</h2>
-        <span className={`source is-${storeStatus}`}>
-          {storeStatus === 'live' && 'Live prices from Roblox'}
-          {storeStatus === 'loading' && 'Checking Roblox for current prices…'}
-          {storeStatus === 'offline' && 'Roblox unavailable: showing saved prices'}
-        </span>
-      </div>
+      {tab === 'store' && (
+        <>
+          <div className="section-title">
+            <h2>Store</h2>
+            <span className={`source is-${storeStatus}`}>
+              {storeStatus === 'live' && 'Live prices from Roblox'}
+              {storeStatus === 'loading' && 'Checking Roblox for current prices…'}
+              {storeStatus === 'offline' && 'Roblox unavailable: showing saved prices'}
+            </span>
+          </div>
 
-      <SummaryCards items={visibleItems} />
+          <SummaryCards items={visibleItems} />
 
-      <Filters
-        search={search}
-        kind={kind}
-        sort={sort}
-        onSearchChange={setSearch}
-        onKindChange={setKind}
-        onSortChange={setSort}
-      />
-
-      <div className="layout">
-        <ItemGrid items={visibleItems} selectedIds={selectedIds} onToggle={toggleSelected} />
-
-        <aside>
-          <RevenueEstimator
-            selected={selectedItems}
-            perBuyer={perBuyer}
-            gross={gross}
-            earned={earned}
-            feePercent={feePercent}
-            buyers={buyers}
-            onFeeChange={setFeePercent}
-            onBuyersChange={setBuyers}
-            onRemove={toggleSelected}
-            onClear={() => setSelectedIds([])}
+          <Filters
+            search={search}
+            kind={kind}
+            sort={sort}
+            onSearchChange={setSearch}
+            onKindChange={setKind}
+            onSortChange={setSort}
           />
-          <PriceChart items={visibleItems} />
-        </aside>
-      </div>
+
+          <div className="layout">
+            <ItemGrid items={visibleItems} selectedIds={selectedIds} onToggle={toggleSelected} />
+
+            <aside>
+              <RevenueEstimator
+                selected={selectedItems}
+                perBuyer={perBuyer}
+                gross={gross}
+                earned={earned}
+                feePercent={feePercent}
+                buyers={buyers}
+                onFeeChange={setFeePercent}
+                onBuyersChange={setBuyers}
+                onRemove={toggleSelected}
+                onClear={() => setSelectedIds([])}
+              />
+              <PriceChart items={visibleItems} />
+            </aside>
+          </div>
+        </>
+      )}
+
+      {tab === 'sales' && <Sales totals={totals} status={totalsStatus} items={storeItems} />}
     </main>
   )
 }

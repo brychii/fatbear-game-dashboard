@@ -47,3 +47,29 @@ export interface Election {
   candidates: { id: string; votes: number; share: number }[]
   history: { week: number; mayor: string; share: number; votes: number }[]
 }
+
+// Game-wide totals and store sales, as returned by this site's own /api/stats.
+export interface Sale {
+  robloxId: number
+  count: number
+  robux: number // 0 for game passes: the game records only how many were sold
+}
+
+export interface GameTotals {
+  since: number | null // when the game began counting, in Unix seconds
+  updated: number | null
+  totals: {
+    fishEaten: number
+    lb: number
+    coins: number
+    fishSold: number
+    boxes: number
+    levelUps: number
+    bossHelps: number
+    trades: number
+  }
+  sales: Sale[]
+  days: { date: string; sales: Sale[] }[] // the last seven days, oldest first
+}
+
+export type TabId = 'live' | 'store' | 'sales'

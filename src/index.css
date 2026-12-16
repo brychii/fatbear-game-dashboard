@@ -284,3 +284,43 @@ button { font: inherit; font-weight: 900; cursor: pointer; color: inherit; }
 /* ---------- Bear paw cursor over the scene ---------- */
 .bear-scene canvas { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cg fill='%238c5e3d' stroke='%231f2a44' stroke-width='2.5'%3E%3Cellipse cx='18' cy='23' rx='9' ry='8'/%3E%3Cellipse cx='6.5' cy='14' rx='3.6' ry='4.6'/%3E%3Cellipse cx='14' cy='7.5' rx='3.6' ry='4.8'/%3E%3Cellipse cx='22' cy='7.5' rx='3.6' ry='4.8'/%3E%3Cellipse cx='29.5' cy='14' rx='3.6' ry='4.6'/%3E%3C/g%3E%3Cellipse cx='18' cy='24' rx='4.5' ry='3.8' fill='%23c99e6f'/%3E%3C/svg%3E") 18 18, auto; }
 .bear-scene canvas.can-catch { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36'%3E%3Cg fill='%23ffd23c' stroke='%231f2a44' stroke-width='2.5'%3E%3Cellipse cx='18' cy='23' rx='9' ry='8'/%3E%3Cellipse cx='6.5' cy='14' rx='3.6' ry='4.6'/%3E%3Cellipse cx='14' cy='7.5' rx='3.6' ry='4.8'/%3E%3Cellipse cx='22' cy='7.5' rx='3.6' ry='4.8'/%3E%3Cellipse cx='29.5' cy='14' rx='3.6' ry='4.6'/%3E%3C/g%3E%3Cellipse cx='18' cy='24' rx='4.5' ry='3.8' fill='%23fff3a8'/%3E%3C/svg%3E") 18 18, pointer; }
+
+/* ---------- Tabs ---------- */
+.tabs { display: flex; gap: 10px; margin: 0 0 20px; }
+.tab {
+  flex: 1; max-width: 200px; padding: 10px 16px; border-radius: 14px; border: 3px solid var(--line);
+  background: var(--cream); font-size: 16px; text-transform: uppercase; letter-spacing: 0.04em;
+  box-shadow: 0 4px 0 var(--line); transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.tab.chosen { background: #ffd23c; transform: translateY(3px); box-shadow: 0 1px 0 var(--line); }
+
+/* ---------- Game-wide totals ---------- */
+.fun { margin-bottom: 24px; }
+.fun-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 12px; }
+.fun h2 { margin: 0; font-size: 18px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.03em; }
+.fun-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.fun-tile { display: flex; flex-direction: column; background: var(--cream); border: 3px solid var(--line); border-left: 12px solid var(--tile); border-radius: 16px; box-shadow: 0 5px 0 var(--line); padding: 12px 14px; }
+.fun-value { font-size: 30px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.fun-label { font-size: 13px; font-weight: 700; color: var(--muted); }
+
+/* ---------- Sales ---------- */
+.sales-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 22px; align-items: start; }
+.sales-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.sales-rows li { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 12px; }
+.sales-rows img { width: 44px; height: 44px; border-radius: 10px; border: 2px solid var(--line); }
+.sales-name { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; margin-bottom: 4px; }
+.sales-name strong { font-weight: 900; }
+.sales-name span { color: var(--muted); font-weight: 700; font-size: 12px; white-space: nowrap; }
+.sales-robux { font-size: 16px; font-weight: 900; font-variant-numeric: tabular-nums; min-width: 76px; text-align: right; }
+.day-chart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; height: 190px; }
+.day { display: grid; grid-template-rows: 16px 1fr 18px; justify-items: center; gap: 4px; min-width: 0; }
+.day-bar { align-self: end; width: 100%; min-height: 4px; background: linear-gradient(180deg, #ffb347, #f2731d); border: 2px solid var(--line); border-radius: 8px 8px 4px 4px; transition: height 0.4s ease; }
+.day-value { font-size: 10px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.day-label { font-size: 11px; font-weight: 800; color: var(--muted); }
+.card-value { overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .fun-grid { grid-template-columns: 1fr 1fr; }
+  .sales-layout { grid-template-columns: 1fr; }
+  .tab { padding: 8px 10px; font-size: 14px; }
+  .fun-value { font-size: 24px; }
+}

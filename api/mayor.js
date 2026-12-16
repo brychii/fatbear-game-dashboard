@@ -5,27 +5,16 @@
 // (kept in Vercel's settings as ROBLOX_API_KEY, never in this code) and hands
 // the dashboard just the election numbers.
 
-const UNIVERSE_ID = '10768903938'
-const ENTRY_URL = `https://apis.roblox.com/datastores/v1/universes/${UNIVERSE_ID}/standard-datastores/datastore/entries/entry`
+import { asObject, readEntry } from './_roblox.js'
 
 // The election calendar, copied from the game's MayorConfig: week 0 started
 // on Friday 4 December 2026 at 20:00 UTC, and each week ends on a Friday.
 const EPOCH_SECONDS = Date.UTC(2026, 11, 4, 20) / 1000
 const WEEK_SECONDS = 7 * 86400
 
-// Read one saved value. A missing entry comes back as null.
-async function readEntry(storeName, key, apiKey) {
-  const url = `${ENTRY_URL}?datastoreName=${encodeURIComponent(storeName)}&entryKey=${encodeURIComponent(key)}`
-  const response = await fetch(url, { headers: { 'x-api-key': apiKey } })
-  if (response.status === 404) return null
-  if (!response.ok) throw new Error(`Roblox answered ${response.status}`)
-  return response.json()
-}
-
 // Turn the game's saved state and vote counts into what the dashboard shows.
 export function summarize(state, counts) {
-  // An empty Luau table can arrive as an empty list, so only trust objects.
-  const votesById = counts && !Array.isArray(counts) ? counts : {}
+  const votesById = asObject(counts)
   const candidates = (state.Candidates ?? []).map((id) => ({ id, votes: Math.max(0, Number(votesById[id]) || 0) }))
   const total = candidates.reduce((sum, candidate) => sum + candidate.votes, 0)
   const history = Array.isArray(state.History) ? state.History : []
