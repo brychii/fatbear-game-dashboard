@@ -268,3 +268,32 @@ button { font: inherit; font-weight: 900; cursor: pointer; color: inherit; }
 .badge span { font-size: 12px; font-weight: 600; }
 .badge.earned { border: 2px solid var(--line); background: linear-gradient(180deg, #ffe07a, #ffc93c); color: var(--navy); box-shadow: 0 3px 0 var(--line); animation: pop 0.3s ease; }
 @media (max-width: 900px) { .badge-list { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- Mayor election ---------- */
+.mayor { background: var(--cream); border: 3px solid var(--line); border-radius: 18px; box-shadow: 0 5px 0 var(--line); padding: 14px 16px; margin-bottom: 24px; }
+.mayor-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-bottom: 10px; }
+.mayor h2 { margin: 0; font-size: 18px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.03em; }
+.mayor-clock { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; background: var(--navy); color: #fff; border-radius: 12px; padding: 6px 12px; }
+.mayor-clock span { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #b9c4dd; }
+.mayor-clock strong { font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.mayor-office, .mayor-history { margin: 0 0 12px; font-size: 14px; font-weight: 700; color: var(--muted); }
+.mayor-office strong { font-weight: 900; }
+.mayor-history { margin: 12px 0 0; }
+.candidates { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.candidate { display: flex; flex-direction: column; gap: 6px; background: #fff; border: 2px solid var(--line); border-top: 10px solid var(--campaign); border-radius: 14px; padding: 10px 12px; }
+.candidate.leading { box-shadow: 0 4px 0 var(--line); background: #fffbe6; }
+.candidate-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.candidate-top strong { font-size: 16px; font-weight: 900; }
+.lead-tag, .office-tag { font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.05em; padding: 2px 7px; border-radius: 999px; border: 2px solid var(--line); background: #ffd23c; }
+.office-tag { background: #d9ffe2; }
+.candidate-theme { font-size: 12px; font-weight: 700; color: var(--muted); }
+.vote-row { display: grid; grid-template-columns: 1fr 44px; align-items: center; gap: 8px; }
+.vote-track { height: 18px; background: #eef1f6; border: 2px solid var(--line); border-radius: 999px; overflow: hidden; }
+.vote-fill { height: 100%; background: var(--campaign); transition: width 0.6s cubic-bezier(0.2, 1.3, 0.4, 1); }
+.vote-share { font-size: 18px; font-weight: 900; text-align: right; font-variant-numeric: tabular-nums; }
+.perks { margin: 0; padding-left: 18px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.vote-count { font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) {
+  .candidates { grid-template-columns: 1fr; }
+  .mayor-clock { margin-left: 0; align-items: flex-start; }
+}

@@ -36,3 +36,14 @@ export interface GameStats {
 export type LoadStatus = 'loading' | 'live' | 'offline'
 
 export type HatId = 'none' | 'GoldCrown' | 'PartyHat' | 'TopHat' | 'Sunglasses' | 'StrawHat' | 'ChefHat' | 'PropellerBeanie' | 'FrogHat'
+
+// The weekly mayor election, as returned by this site's own /api/mayor.
+export interface Election {
+  week: number
+  deadline: number // when voting closes, in Unix seconds
+  mayor: string | null // id of the bear in office, or null while the office is empty
+  term: number
+  totalVotes: number
+  candidates: { id: string; votes: number; share: number }[]
+  history: { week: number; mayor: string; share: number; votes: number }[]
+}

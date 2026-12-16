@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { estimateEarnings } from './estimate'
 import { useLiveStats } from './hooks/useLiveStats'
+import { useMayor } from './hooks/useMayor'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { useStoreItems } from './hooks/useStoreItems'
 import { playEat } from './sound'
@@ -12,6 +13,7 @@ import { Filters } from './components/Filters'
 import { Hero } from './components/Hero'
 import { ItemGrid } from './components/ItemGrid'
 import { LiveStats } from './components/LiveStats'
+import { MayorElection } from './components/MayorElection'
 import { PriceChart } from './components/PriceChart'
 import { RevenueEstimator } from './components/RevenueEstimator'
 import { SummaryCards } from './components/SummaryCards'
@@ -22,6 +24,7 @@ export default function App() {
   // Data that comes from Roblox. Each hook handles its own loading and errors.
   const { stats, status: statsStatus } = useLiveStats()
   const { items: storeItems, status: storeStatus } = useStoreItems()
+  const { election, status: electionStatus } = useMayor()
 
   // Filter settings reset on refresh, so plain useState is enough.
   const [search, setSearch] = useState('')
@@ -127,6 +130,8 @@ export default function App() {
       <Wardrobe hat={hat} onChange={chooseHat} />
 
       <LiveStats stats={stats} status={statsStatus} />
+
+      <MayorElection election={election} status={electionStatus} />
 
       <Badges
         badges={badges}
