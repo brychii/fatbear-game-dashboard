@@ -8,7 +8,7 @@ export const HATS: Record<Exclude<HatId, 'none'>, { label: string }> = {
   TopHat: { label: 'Top Hat' },
   StrawHat: { label: 'Straw Hat' },
   ChefHat: { label: 'Chef Hat' },
-  PropellerBeanie: { label: 'Propeller Beanie' },
+  PropellerBeanie: { label: 'Propeller Hat' },
   FrogHat: { label: 'Frog Hat' },
   Sunglasses: { label: 'Sunglasses' },
 }

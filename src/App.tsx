@@ -1,9 +1,13 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { estimateEarnings } from './estimate'
 import { useLiveStats } from './hooks/useLiveStats'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { useStoreItems } from './hooks/useStoreItems'
+import { playEat } from './sound'
+import { stageFor } from './three/growth'
+import { HATS } from './three/hats'
 import type { HatId, ItemKind, SortKey } from './types'
+import { Badges } from './components/Badges'
 import { Filters } from './components/Filters'
 import { Hero } from './components/Hero'
 import { ItemGrid } from './components/ItemGrid'
@@ -29,6 +33,13 @@ export default function App() {
   const [feePercent, setFeePercent] = useLocalStorage('fatbear.fee', 30)
   const [buyers, setBuyers] = useLocalStorage('fatbear.buyers', 100)
   const [hat, setHat] = useLocalStorage<HatId>('fatbear.hat', 'none')
+
+  // The feeding game: weight gained from salmon, how many were eaten, which
+  // hats have been tried, and whether sound is on.
+  const [snackLb, setSnackLb] = useLocalStorage('fatbear.snackLb', 0)
+  const [eaten, setEaten] = useLocalStorage('fatbear.eaten', { salmon: 0, golden: 0 })
+  const [hatsWorn, setHatsWorn] = useLocalStorage<HatId[]>('fatbear.hatsWorn', [])
+  const [soundOn, setSoundOn] = useLocalStorage('fatbear.sound', true)
 
   // Goes up by one each time the bear should be thrown a salmon.
   const [feedCount, setFeedCount] = useState(0)
@@ -57,6 +68,41 @@ export default function App() {
   const selectedItems = storeItems.filter((item) => selectedIds.includes(item.robloxId))
   const { perBuyer, gross, earned } = estimateEarnings(selectedItems, buyers, feePercent)
 
+  // The bear's weight is the estimated earnings plus everything it has eaten.
+  const weightLb = earned + snackLb
+
+  // Called by the 3D scene at the moment of each bite. Returns the weight gained.
+  const handleEat = useCallback(
+    (golden: boolean) => {
+      const gained = golden ? 50 : 5
+      setSnackLb((current) => current + gained)
+      setEaten((current) => ({ salmon: current.salmon + 1, golden: current.golden + (golden ? 1 : 0) }))
+      if (soundOn) playEat(golden)
+      return gained
+    },
+    [setSnackLb, setEaten, soundOn],
+  )
+
+  function chooseHat(next: HatId) {
+    setHat(next)
+    if (next !== 'none' && !hatsWorn.includes(next)) setHatsWorn([...hatsWorn, next])
+  }
+
+  const stageIndex = stageFor(weightLb).index
+  const hatCount = Object.keys(HATS).length
+  // Hats tried so far, counting the one the bear has on now.
+  const hatsTried = new Set(hat === 'none' ? hatsWorn : [...hatsWorn, hat]).size
+  const badges = [
+    { name: 'First Bite', how: 'Feed the bear a salmon', earned: eaten.salmon >= 1 },
+    { name: 'Fish Feast', how: 'Feed the bear 25 salmon', earned: eaten.salmon >= 25 },
+    { name: 'Gold Rush', how: 'Catch a golden salmon', earned: eaten.golden >= 1 },
+    { name: 'Dressed Up', how: 'Put a hat on the bear', earned: hatsTried >= 1 },
+    { name: 'Fashion Bear', how: `Try all ${hatCount} hats`, earned: hatsTried >= hatCount },
+    { name: 'Shopkeeper', how: 'Add 3 store items to the estimate', earned: selectedItems.length >= 3 },
+    { name: 'Chunky', how: 'Grow the bear to 100 LB', earned: stageIndex >= 2 },
+    { name: 'Giant', how: 'Grow the bear to 10,000 LB', earned: stageIndex >= 5 },
+  ]
+
   // Add the id if it is missing, remove it if it is already there.
   function toggleSelected(robloxId: number) {
     const adding = !selectedIds.includes(robloxId)
@@ -69,15 +115,25 @@ export default function App() {
   return (
     <main className="app">
       <Hero
-        weightLb={earned}
+        weightLb={weightLb}
         feedCount={feedCount}
         hat={hat}
+        soundOn={soundOn}
         onFeed={() => setFeedCount((count) => count + 1)}
+        onEat={handleEat}
+        onToggleSound={() => setSoundOn(!soundOn)}
       />
 
-      <Wardrobe hat={hat} onChange={setHat} />
+      <Wardrobe hat={hat} onChange={chooseHat} />
 
       <LiveStats stats={stats} status={statsStatus} />
+
+      <Badges
+        badges={badges}
+        salmonEaten={eaten.salmon}
+        goldenEaten={eaten.golden}
+        onDiet={() => setSnackLb(0)}
+      />
 
       <div className="section-title">
         <h2>Store</h2>

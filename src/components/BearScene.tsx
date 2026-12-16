@@ -2,13 +2,14 @@ import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { buildBear } from '../three/buildBear'
-import { growthFor } from '../three/growth'
+import { growthFor, stageFor } from '../three/growth'
 import type { HatId } from '../types'
 
 interface Props {
   weightLb: number // the bear's weight; the game's growth table turns this into a size
   feedCount: number // goes up by one each time the bear should be thrown a salmon
   hat: HatId
+  onEat: (golden: boolean) => void // called at the moment the bear bites a salmon
 }
 
 // A 3D scene drawn with Three.js using the game's own models: the bear (built
@@ -18,17 +19,19 @@ interface Props {
 //   - useRef holds the <div> that Three.js draws into
 //   - one useEffect builds the scene once and tears it down on exit
 //   - refs carry the latest props into the animation loop without rebuilding
-export function BearScene({ weightLb, feedCount, hat }: Props) {
+export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const weightRef = useRef(weightLb)
   const feedRef = useRef(feedCount)
   const hatRef = useRef(hat)
+  const onEatRef = useRef(onEat)
 
   useEffect(() => {
     weightRef.current = weightLb
     feedRef.current = feedCount
     hatRef.current = hat
-  }, [weightLb, feedCount, hat])
+    onEatRef.current = onEat
+  }, [weightLb, feedCount, hat, onEat])
 
   useEffect(() => {
     const container = containerRef.current
@@ -110,21 +113,35 @@ export function BearScene({ weightLb, feedCount, hat }: Props) {
         ),
       )
 
-    const jumpers: { fish: THREE.Object3D; offset: number; lane: number }[] = []
+    // Salmon that leap along the river. Clicking one feeds it to the bear.
+    // `cycle` counts its leaps; a caught fish stays hidden until its next leap.
+    interface Jumper { fish: THREE.Object3D; offset: number; lane: number; golden: boolean; cycle: number; caughtCycle: number }
+    const jumpers: Jumper[] = []
     let snack: THREE.Object3D | null = null
+    let goldSnack: THREE.Object3D | null = null
     let pet: THREE.Object3D | null = null
 
     load('PinkSalmon').then((salmon) => {
       if (disposed) return
       salmon.scale.setScalar(0.45)
+      // A golden salmon: the same model with every surface painted gold.
+      const gold = salmon.clone()
+      gold.traverse((object) => {
+        if (object instanceof THREE.Mesh) object.material = new THREE.MeshLambertMaterial({ color: 0xffc928, emissive: 0x6b4700 })
+      })
       for (let i = 0; i < 3; i++) {
         const fish = salmon.clone()
         scene.add(fish)
-        jumpers.push({ fish, offset: i * 1.3, lane: [-7, 6, 10][i] })
+        jumpers.push({ fish, offset: i * 1.3, lane: [-7, 6, 10][i], golden: false, cycle: 0, caughtCycle: -1 })
       }
+      const rare = gold.clone()
+      scene.add(rare)
+      jumpers.push({ fish: rare, offset: 0.7, lane: 2, golden: true, cycle: 0, caughtCycle: -1 })
+
       snack = salmon.clone()
-      snack.visible = false
-      scene.add(snack)
+      goldSnack = gold.clone()
+      snack.visible = goldSnack.visible = false
+      scene.add(snack, goldSnack)
     })
     load('Capybara').then((capybara) => {
       if (disposed) return
@@ -165,29 +182,61 @@ export function BearScene({ weightLb, feedCount, hat }: Props) {
     let frameId = 0
     let shownWeight = weightRef.current
     let lastFeed = feedRef.current
-    // The salmon throw. `pending` counts throws waiting their turn, so pressing
-    // Add several times quickly feeds the bear several times in a row.
-    let pending = 0
+    // The salmon throw. `queue` holds throws waiting their turn, so several
+    // quick clicks feed the bear several times in a row. `from` is set when a
+    // leaping salmon was clicked, so it flies from where it was caught.
+    const queue: { from: THREE.Vector3 | null; golden: boolean }[] = []
+    let flying: THREE.Object3D | null = null
+    let flyingGolden = false
     let flight = 1 // 0 to 1 while a salmon is in the air; 1 means none
+    let lastStage = stageFor(weightRef.current).index
     let gulp = 0 // 1 at the moment of the bite, fading back to 0
     const mouthPoint = new THREE.Vector3()
     const launchPoint = new THREE.Vector3()
 
-    // Water splash: a handful of small cubes that fly up and fall back.
-    const droplets = Array.from({ length: 14 }, () => {
-      const drop = box(0.35, 0.35, 0.35, 0xdff6ff)
-      drop.visible = false
-      scene.add(drop)
-      return { drop, velocity: new THREE.Vector3(), life: 0 }
-    })
-    const splash = (at: THREE.Vector3, power: number) => {
-      droplets.forEach((d) => {
+    // Particles: small cubes that fly up and fall back. One set is the water
+    // splash, the other is confetti for when the bear reaches a new stage.
+    const makeParticles = (count: number, colors: number[], size: number, fade: number) =>
+      Array.from({ length: count }, (_, i) => {
+        const drop = box(size, size, size, colors[i % colors.length])
+        drop.visible = false
+        scene.add(drop)
+        return { drop, velocity: new THREE.Vector3(), life: 0, fade }
+      })
+    const droplets = makeParticles(14, [0xdff6ff], 0.35, 1.3)
+    const confetti = makeParticles(36, [0xffd23c, 0xff8fa0, 0x4cc46a, 0x49c2ea, 0xffffff], 0.45, 0.7)
+    const burst = (particles: typeof droplets, at: THREE.Vector3, power: number, spread = 7) => {
+      particles.forEach((d) => {
         d.drop.position.copy(at)
-        d.velocity.set((Math.random() - 0.5) * 7, (3 + Math.random() * 6) * power, (Math.random() - 0.5) * 7)
+        d.velocity.set((Math.random() - 0.5) * spread, (3 + Math.random() * 6) * power, (Math.random() - 0.5) * spread)
         d.life = 1
         d.drop.visible = true
       })
     }
+    const splash = (at: THREE.Vector3, power: number) => burst(droplets, at, power)
+
+    // --- Catching fish: a click on the scene is turned into a ray from the
+    // camera, and a leaping salmon close enough to that ray is caught. ---
+    const raycaster = new THREE.Raycaster()
+    const pointer = new THREE.Vector2()
+    const fishUnder = (event: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect()
+      pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1)
+      raycaster.setFromCamera(pointer, camera)
+      return jumpers.find((j) => j.fish.visible && j.fish.position.y > -0.5 && raycaster.ray.distanceToPoint(j.fish.position) < 2.6)
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      const caught = fishUnder(event)
+      if (!caught) return
+      caught.caughtCycle = caught.cycle
+      caught.fish.visible = false
+      queue.push({ from: caught.fish.position.clone(), golden: caught.golden })
+    }
+    const onPointerMove = (event: PointerEvent) => {
+      renderer.domElement.style.cursor = fishUnder(event) ? 'pointer' : ''
+    }
+    renderer.domElement.addEventListener('pointerdown', onPointerDown)
+    renderer.domElement.addEventListener('pointermove', onPointerMove)
 
     const animate = () => {
       const delta = Math.min(clock.getDelta(), 0.05) // seconds since the last frame
@@ -212,19 +261,25 @@ export function BearScene({ weightLb, feedCount, hat }: Props) {
       // A new hat was picked.
       if (hatRef.current !== wornHatId) wearHat(hatRef.current)
 
-      // New throws requested since the last frame join the queue.
+      // New throws requested since the last frame join the queue. About one in
+      // eight is a golden salmon.
       if (feedRef.current !== lastFeed) {
-        if (feedRef.current > lastFeed) pending += feedRef.current - lastFeed
+        for (let i = lastFeed; i < feedRef.current; i++) queue.push({ from: null, golden: Math.random() < 0.12 })
         lastFeed = feedRef.current
       }
-      // Start the next throw: the salmon leaps from a random spot in the river.
-      if (snack && flight === 1 && pending > 0) {
-        pending -= 1
+      // Start the next throw: from where the fish was caught, or else from a
+      // random spot in the river.
+      if (snack && goldSnack && flight === 1 && queue.length > 0) {
+        const next = queue.shift()!
+        flying = next.golden ? goldSnack : snack
+        flyingGolden = next.golden
         flight = 0
-        launchPoint.set(9 + Math.random() * 9, -0.5, 6 + Math.random() * 8)
+        if (next.from) launchPoint.copy(next.from)
+        else launchPoint.set(9 + Math.random() * 9, -0.5, 6 + Math.random() * 8)
         splash(launchPoint, 1)
       }
-      if (snack && flight < 1) {
+      if (flying && flight < 1) {
+        const snack = flying
         flight = Math.min(1, flight + delta / 0.95) // the whole flight takes just under a second
         bear.mouth.getWorldPosition(mouthPoint)
 
@@ -247,31 +302,48 @@ export function BearScene({ weightLb, feedCount, hat }: Props) {
           snack.visible = false
           gulp = 1
           splash(mouthPoint, 0.45) // crumbs fly from the bite
+          onEatRef.current(flyingGolden)
         }
       }
 
       // The bear watches the fish: head tips back and the jaw opens as it nears.
       const anticipation = flight < 1 ? Math.sin(flight * Math.PI * 0.5) : 0
       gulp *= Math.pow(0.02, delta) // fades over about a second
-      bear.head.rotation.z = Math.sin(t * 1.3) * 0.05 + anticipation * 0.45 - gulp * 0.5
-      bear.mouth.position.y -= (anticipation * 0.55 + gulp * 0.1) * scale
-      // The bite: a quick squash, then a wobble as the bear swallows.
-      const wobble = gulp * Math.sin(gulp * 18) * 0.06
-      bear.root.scale.set(1 + gulp * 0.05 - wobble, 1 + Math.sin(t * 2) * 0.012 - gulp * 0.07 + wobble, 1 + gulp * 0.05 - wobble)
+      bear.head.rotation.z = Math.sin(t * 1.3) * 0.05 + anticipation * 0.3 - gulp * 0.18
+      // After the bite the bear chews: the mouth snaps open and shut a few
+      // times, each one smaller, with a little hop. The whole bear is scaled
+      // evenly so no part of the face is stretched out of shape.
+      const chew = gulp * Math.abs(Math.sin(gulp * 16))
+      bear.setMouthOpen(Math.max(anticipation, chew * 0.6))
+      bear.root.scale.setScalar(1 + chew * 0.035)
+      bear.root.position.y += chew * 0.35 * scale
 
-      droplets.forEach((d) => {
+      // Reaching a new growth stage sets off confetti above the bear.
+      const stage = stageFor(weightRef.current).index
+      if (stage > lastStage) {
+        burst(confetti, new THREE.Vector3(0, bear.root.position.y + 3 * scale, 0), 1.5, 14)
+      }
+      lastStage = stage
+
+      ;[...droplets, ...confetti].forEach((d) => {
         if (d.life <= 0) return
-        d.life -= delta * 1.3
+        d.life -= delta * d.fade
         d.velocity.y -= 22 * delta // gravity
         d.drop.position.addScaledVector(d.velocity, delta)
         d.drop.scale.setScalar(Math.max(0.01, d.life))
         if (d.life <= 0 || d.drop.position.y < -1) d.drop.visible = false
       })
 
-      jumpers.forEach(({ fish, offset, lane }) => {
-        const phase = ((t * 0.4 + offset) % 2.6) / 2.6 // 0 to 1, then repeats
+      jumpers.forEach((jumper) => {
+        const { fish, offset, lane, golden } = jumper
+        const progress = (t * 0.4 + offset) / 2.6
+        jumper.cycle = Math.floor(progress)
+        const phase = progress - jumper.cycle // 0 to 1, then repeats
         fish.position.set(-30 + phase * 60, Math.sin(phase * Math.PI) * 7 - 2, lane)
         fish.rotation.z = Math.cos(phase * Math.PI) * 0.9
+        // A caught fish is gone until its next leap. The golden one is rare:
+        // it only shows up on every third leap.
+        fish.visible = jumper.cycle !== jumper.caughtCycle && (!golden || jumper.cycle % 3 === 0)
       })
       if (pet) {
         // The capybara waddles beside the bear, keeping clear as the bear grows.
@@ -293,6 +365,8 @@ export function BearScene({ weightLb, feedCount, hat }: Props) {
       disposed = true
       cancelAnimationFrame(frameId)
       observer.disconnect()
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown)
+      renderer.domElement.removeEventListener('pointermove', onPointerMove)
       renderer.dispose()
       container.removeChild(renderer.domElement)
     }
@@ -303,7 +377,7 @@ export function BearScene({ weightLb, feedCount, hat }: Props) {
       ref={containerRef}
       className="bear-scene"
       role="img"
-      aria-label="The game's bear in a river. It eats a salmon and grows as the revenue estimate rises."
+      aria-label="The game's bear in a river. Salmon leap past; clicking one feeds it to the bear, which grows as it eats."
     />
   )
 }

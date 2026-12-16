@@ -1,15 +1,26 @@
 // The game's real growth table: at each weight (LB) the bear has an overall
-// size (`scale`) and a width multiplier (`fat`). Taken from the game's BearRig.
+// size (`scale`) and a width multiplier (`fat`). The numbers are taken from the
+// game's BearRig.
 const STAGES = [
-  { lb: 0, scale: 1, fat: 1 },
-  { lb: 25, scale: 1.08, fat: 1.06 },
-  { lb: 100, scale: 1.18, fat: 1.14 },
-  { lb: 500, scale: 1.32, fat: 1.25 },
-  { lb: 2500, scale: 1.5, fat: 1.39 },
-  { lb: 10_000, scale: 1.72, fat: 1.52 },
-  { lb: 100_000, scale: 2.03, fat: 1.69 },
-  { lb: 1_000_000, scale: 2.45, fat: 1.85 },
+  { name: 'Cub', lb: 0, scale: 1, fat: 1 },
+  { name: 'Snacker', lb: 25, scale: 1.08, fat: 1.06 },
+  { name: 'Chunky', lb: 100, scale: 1.18, fat: 1.14 },
+  { name: 'Hefty', lb: 500, scale: 1.32, fat: 1.25 },
+  { name: 'Heavyweight', lb: 2500, scale: 1.5, fat: 1.39 },
+  { name: 'Giant', lb: 10_000, scale: 1.72, fat: 1.52 },
+  { name: 'Legend', lb: 100_000, scale: 2.03, fat: 1.69 },
+  { name: 'Fat Bear King', lb: 1_000_000, scale: 2.45, fat: 1.85 },
 ]
+
+// Which named stage a weight is in, and how far along it is to the next one.
+// The stage names are this dashboard's own labels for the game's size steps.
+export function stageFor(weightLb: number) {
+  let index = 0
+  while (index < STAGES.length - 1 && weightLb >= STAGES[index + 1].lb) index++
+  const next = STAGES[index + 1] ?? null
+  const progress = next ? (weightLb - STAGES[index].lb) / (next.lb - STAGES[index].lb) : 1
+  return { index, name: STAGES[index].name, next, progress }
+}
 
 // Find the two stages the weight sits between and blend them.
 export function growthFor(weightLb: number) {
