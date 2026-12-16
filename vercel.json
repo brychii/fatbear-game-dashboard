@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/rbx-games/:path*", "destination": "https://games.roblox.com/:path*" },
+    { "source": "/rbx-apis/:path*", "destination": "https://apis.roblox.com/:path*" }
+  ]
+}

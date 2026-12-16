@@ -1,0 +1,22 @@
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+// Roblox does not let a web page call its servers directly (a browser rule
+// called CORS). In development, Vite forwards these two paths to Roblox for us.
+export default defineConfig({
+  plugins: [react()],
+  server: {
+    proxy: {
+      '/rbx-games': {
+        target: 'https://games.roblox.com',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/rbx-games/, ''),
+      },
+      '/rbx-apis': {
+        target: 'https://apis.roblox.com',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/rbx-apis/, ''),
+      },
+    },
+  },
+})
