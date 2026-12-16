@@ -83,3 +83,11 @@ export interface SalesData {
 export type SalesStatus = 'locked' | 'loading' | 'open' | 'wrong' | 'offline'
 
 export type TabId = 'live' | 'store' | 'sales'
+
+// One of the game's lobby leaderboards, from this site's own /api/leaderboards.
+export interface Board {
+  id: string
+  title: string
+  unit: 'lb' | 'seconds'
+  entries: { rank: number; value: number; name: string; username: string | null; avatar: string | null }[]
+}

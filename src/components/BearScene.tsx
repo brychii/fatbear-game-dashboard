@@ -324,6 +324,45 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
       return { mesh, x: -15 + Math.random() * 11, drop: Math.random(), speed: 0.35 + Math.random() * 0.25 }
     })
 
+    // Cute extras drifting through the scene: twinkling sparkles in the air
+    // and butterflies fluttering over the banks.
+    const sparkleColors = [0xffffff, 0xfff3a8, 0xffc4d6, 0xc9f5ff]
+    const sparkles = Array.from({ length: 46 }, (_, i) => {
+      const mesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.16 + Math.random() * 0.16),
+        new THREE.MeshBasicMaterial({ color: sparkleColors[i % sparkleColors.length], transparent: true, opacity: 0, depthWrite: false }),
+      )
+      scene.add(mesh)
+      return {
+        mesh,
+        x: (Math.random() - 0.5) * 70,
+        y: 1.5 + Math.random() * 15,
+        z: -46 + Math.random() * 54,
+        phase: Math.random() * Math.PI * 2,
+        rise: 0.25 + Math.random() * 0.5,
+      }
+    })
+    const wingColors = [0xff8fa0, 0xffd23c, 0x8fd1ff, 0xc59bff, 0xffffff]
+    const butterflies = wingColors.map((color, i) => {
+      const body = new THREE.Group()
+      const wings = [-1, 1].map((side) => {
+        // Each wing hangs off a hinge at the body, so turning the hinge flaps it.
+        const hinge = new THREE.Group()
+        const wing = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.7, 0.9),
+          new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }),
+        )
+        wing.rotation.x = -Math.PI / 2
+        wing.position.x = side * 0.36
+        hinge.add(wing)
+        body.add(hinge)
+        return { hinge, side }
+      })
+      scene.add(body)
+      // Each one circles its own patch of bank, on either side of the river.
+      return { body, wings, homeX: (i % 2 ? 1 : -1) * (22 + i * 2.5), homeZ: -6 - i * 5, phase: i * 1.7 }
+    })
+
     // --- Catching fish: a click on the scene is turned into a ray from the
     // camera, and a leaping salmon close enough to that ray is caught. ---
     const raycaster = new THREE.Raycaster()
@@ -558,6 +597,26 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
         const height = 1 - f.drop // 1 at the top, 0 at the pool
         f.mesh.position.set(f.x, 9 + height * 68, -67.2 - height * 9)
         ;(f.mesh.material as THREE.MeshBasicMaterial).opacity = Math.sin(f.drop * Math.PI) * 0.6
+      })
+      // Sparkles float upward, twinkling, and start again from the bottom.
+      sparkles.forEach((sp) => {
+        sp.y += sp.rise * delta
+        if (sp.y > 17) sp.y = 1.5
+        sp.mesh.position.set(sp.x + Math.sin(t * 0.6 + sp.phase) * 1.2, sp.y, sp.z)
+        sp.mesh.rotation.y = t * 1.5 + sp.phase
+        const twinkle = 0.5 + 0.5 * Math.sin(t * 2.4 + sp.phase * 3)
+        ;(sp.mesh.material as THREE.MeshBasicMaterial).opacity = twinkle * 0.85 * Math.min(1, (17 - sp.y) / 3, (sp.y - 1.5) / 2)
+        sp.mesh.scale.setScalar(0.6 + twinkle * 0.6)
+      })
+      // Butterflies wander in loops, bobbing, with their wings flapping.
+      butterflies.forEach((b) => {
+        const a = t * 0.5 + b.phase
+        const x = b.homeX + Math.sin(a) * 6
+        const z = b.homeZ + Math.sin(a * 1.7) * 5
+        b.body.position.set(x, 4.5 + Math.sin(a * 2.3) * 1.2 + Math.abs(Math.sin(t * 6 + b.phase)) * 0.25, z)
+        b.body.rotation.y = Math.atan2(Math.cos(a) * 6, Math.cos(a * 1.7) * 8.5) // face the way it is flying
+        const flap = Math.sin(t * 16 + b.phase) * 0.9
+        b.wings.forEach((w) => (w.hinge.rotation.z = w.side * flap))
       })
       // The river's own foam bobs and slides a little, so it never sits still.
       if (foam) foam.position.set(0, Math.sin(t * 2.1) * 0.05, Math.sin(t * 1.1) * 0.5)

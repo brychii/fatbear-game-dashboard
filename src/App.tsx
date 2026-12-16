@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { estimateEarnings } from './estimate'
 import { useLiveStats } from './hooks/useLiveStats'
+import { useLeaderboards } from './hooks/useLeaderboards'
 import { useGameTotals } from './hooks/useGameTotals'
 import { useMayor } from './hooks/useMayor'
 import { useLocalStorage } from './hooks/useLocalStorage'
@@ -12,6 +13,7 @@ import { Filters } from './components/Filters'
 import { FunStats } from './components/FunStats'
 import { Hero } from './components/Hero'
 import { ItemGrid } from './components/ItemGrid'
+import { Leaderboards } from './components/Leaderboards'
 import { LiveStats } from './components/LiveStats'
 import { MayorElection } from './components/MayorElection'
 import { PriceChart } from './components/PriceChart'
@@ -29,6 +31,7 @@ export default function App() {
   const { election, status: electionStatus } = useMayor()
   const { totals, status: totalsStatus } = useGameTotals()
   const sales = useSales()
+  const boards = useLeaderboards()
 
   // Which tab of the lower half is showing.
   const [tab, setTab] = useState<TabId>('live')
@@ -119,6 +122,7 @@ export default function App() {
           <LiveStats stats={stats} status={statsStatus} />
           <FunStats totals={totals} status={totalsStatus} />
           <MayorElection election={election} status={electionStatus} />
+          <Leaderboards boards={boards} />
         </>
       )}
 

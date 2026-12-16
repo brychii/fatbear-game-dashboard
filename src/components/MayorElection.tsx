@@ -1,4 +1,5 @@
 import { MAYORS, nextResultTime } from '../data/mayors'
+import { useMayorPortraits } from '../hooks/useMayorPortraits'
 import { useNow } from '../hooks/useNow'
 import type { Election, LoadStatus } from '../types'
 
@@ -22,6 +23,7 @@ function countdown(secondsLeft: number) {
 // candidates with their live share of the vote, and past winners.
 export function MayorElection({ election, status }: Props) {
   const now = useNow()
+  const portraits = useMayorPortraits()
   const deadline = election?.deadline ?? nextResultTime(now)
   const inOffice = election?.mayor ? MAYORS[election.mayor] : null
 
@@ -65,6 +67,9 @@ export function MayorElection({ election, status }: Props) {
           const leading = election !== null && election.totalVotes > 0 && candidate.share === topShare
           return (
             <li key={candidate.id} className={leading ? 'candidate leading' : 'candidate'} style={{ '--campaign': info.color } as React.CSSProperties}>
+              <div className="candidate-face">
+                {portraits[candidate.id] && <img src={portraits[candidate.id]} alt="" />}
+              </div>
               <div className="candidate-top">
                 <strong>{info.name}</strong>
                 {leading && <span className="lead-tag">Leading</span>}
