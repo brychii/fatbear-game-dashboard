@@ -324,3 +324,10 @@ button { font: inherit; font-weight: 900; cursor: pointer; color: inherit; }
   .tab { padding: 8px 10px; font-size: 14px; }
   .fun-value { font-size: 24px; }
 }
+
+/* ---------- Sales lock ---------- */
+.lock { max-width: 340px; margin: 10px auto 30px; display: grid; gap: 12px; justify-items: center; background: var(--cream); border: 3px solid var(--line); border-radius: 18px; box-shadow: 0 5px 0 var(--line); padding: 22px; }
+.lock label, .lock input, .lock .add { width: 100%; }
+.lock .add:disabled { opacity: 0.6; cursor: default; }
+.lock-error { margin: 0; font-size: 13px; font-weight: 800; color: #c44436; }
+.relock { display: block; margin: 18px 0 0 auto; padding: 6px 12px; border-radius: 10px; border: 2px solid var(--line); background: #fff; font-size: 12px; font-weight: 800; }

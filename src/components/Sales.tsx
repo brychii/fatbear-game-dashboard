@@ -1,9 +1,12 @@
-import type { GameTotals, LoadStatus, Sale, StoreItem } from '../types'
+import { useState } from 'react'
+import type { Sale, SalesData, SalesStatus, StoreItem } from '../types'
 
 interface Props {
-  totals: GameTotals | null
-  status: LoadStatus
+  data: SalesData | null
+  status: SalesStatus
   items: StoreItem[]
+  onUnlock: (password: string) => void
+  onLock: () => void
 }
 
 // Roblox keeps 30% of every sale; the developer receives the rest.
@@ -15,17 +18,52 @@ function robuxOf(sale: Sale, item: StoreItem | undefined) {
   return sale.robux > 0 ? sale.robux : sale.count * (item?.price ?? 0)
 }
 
-// Real sales recorded by the game: totals, the last seven days, and each item ranked by Robux.
-export function Sales({ totals, status, items }: Props) {
-  if (!totals) {
+// The password form shown while the tab is locked.
+function Lock({ status, onUnlock }: { status: SalesStatus; onUnlock: (password: string) => void }) {
+  const [typed, setTyped] = useState('')
+
+  return (
+    <form
+      className="lock"
+      onSubmit={(event) => {
+        event.preventDefault() // stay on the page instead of reloading it
+        if (typed) onUnlock(typed)
+      }}
+    >
+      <svg viewBox="0 0 24 24" width="44" height="44" aria-hidden="true">
+        <rect x="4" y="10" width="16" height="11" rx="3" fill="#ffd23c" stroke="#1f2a44" strokeWidth="2" />
+        <path d="M8 10V7a4 4 0 0 1 8 0v3" fill="none" stroke="#1f2a44" strokeWidth="2" />
+      </svg>
+      <label>
+        Password
+        <input
+          type="password"
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          autoComplete="current-password"
+          aria-invalid={status === 'wrong'}
+        />
+      </label>
+      <button type="submit" className="add" disabled={status === 'loading'}>
+        {status === 'loading' ? 'Checking…' : 'Unlock'}
+      </button>
+      {status === 'wrong' && <p className="lock-error">That password isn't right.</p>}
+      {status === 'offline' && <p className="lock-error">Sales can't be reached right now.</p>}
+    </form>
+  )
+}
+
+// Real sales recorded by the game: totals, the last seven days, and each item
+// ranked by Robux. Private, so it stays behind a password.
+export function Sales({ data, status, items, onUnlock, onLock }: Props) {
+  if (!data) {
     return (
       <section className="sales">
-        <div className="empty">
-          {status === 'loading' ? 'Loading sales…' : 'No sales recorded yet. Counting starts with the next game update.'}
-        </div>
+        <Lock status={status} onUnlock={onUnlock} />
       </section>
     )
   }
+  const totals = data
 
   const byId = new Map(items.map((item) => [item.robloxId, item]))
   const rows = totals.sales
@@ -46,7 +84,7 @@ export function Sales({ totals, status, items }: Props) {
     robux: day.sales.reduce((sum, sale) => sum + robuxOf(sale, byId.get(sale.robloxId)), 0),
   }))
   const bestDay = Math.max(1, ...days.map((day) => day.robux))
-  const since = totals.since ? new Date(totals.since * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : ''
+  const since = totals.since ? new Date(totals.since * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'launch'
 
   return (
     <section className="sales">
@@ -72,7 +110,7 @@ export function Sales({ totals, status, items }: Props) {
       <div className="sales-layout">
         <div className="panel">
           <h2>By item</h2>
-          {rows.length === 0 && <p className="hint">Nothing sold yet.</p>}
+          {rows.length === 0 && <p className="hint">Nothing sold since the game started counting.</p>}
           <ul className="sales-rows">
             {rows.map(({ sale, item, robux }) => (
               <li key={sale.robloxId}>
@@ -107,6 +145,9 @@ export function Sales({ totals, status, items }: Props) {
           </div>
         </div>
       </div>
+      <button type="button" className="relock" onClick={onLock}>
+        Lock
+      </button>
     </section>
   )
 }

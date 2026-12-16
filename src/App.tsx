@@ -4,6 +4,7 @@ import { useLiveStats } from './hooks/useLiveStats'
 import { useGameTotals } from './hooks/useGameTotals'
 import { useMayor } from './hooks/useMayor'
 import { useLocalStorage } from './hooks/useLocalStorage'
+import { useSales } from './hooks/useSales'
 import { useStoreItems } from './hooks/useStoreItems'
 import { playEat } from './sound'
 import type { HatId, ItemKind, SortKey, TabId } from './types'
@@ -27,6 +28,7 @@ export default function App() {
   const { items: storeItems, status: storeStatus } = useStoreItems()
   const { election, status: electionStatus } = useMayor()
   const { totals, status: totalsStatus } = useGameTotals()
+  const sales = useSales()
 
   // Which tab of the lower half is showing.
   const [tab, setTab] = useState<TabId>('live')
@@ -164,7 +166,9 @@ export default function App() {
         </>
       )}
 
-      {tab === 'sales' && <Sales totals={totals} status={totalsStatus} items={storeItems} />}
+      {tab === 'sales' && (
+        <Sales data={sales.data} status={sales.status} items={storeItems} onUnlock={sales.unlock} onLock={sales.lock} />
+      )}
     </main>
   )
 }

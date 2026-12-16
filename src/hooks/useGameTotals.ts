@@ -3,7 +3,7 @@ import type { GameTotals, LoadStatus } from '../types'
 
 const REFRESH_MS = 60_000
 
-// Loads the game-wide totals and sales from this site's own server function
+// Loads the game-wide totals from this site's own server function
 // and refreshes them every minute.
 export function useGameTotals() {
   const [totals, setTotals] = useState<GameTotals | null>(null)

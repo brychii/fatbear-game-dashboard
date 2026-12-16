@@ -48,13 +48,14 @@ export interface Election {
   history: { week: number; mayor: string; share: number; votes: number }[]
 }
 
-// Game-wide totals and store sales, as returned by this site's own /api/stats.
+// One item's sales, from this site's own password-protected /api/sales.
 export interface Sale {
   robloxId: number
   count: number
   robux: number // 0 for game passes: the game records only how many were sold
 }
 
+// Game-wide totals, as returned by this site's own public /api/stats.
 export interface GameTotals {
   since: number | null // when the game began counting, in Unix seconds
   updated: number | null
@@ -68,8 +69,17 @@ export interface GameTotals {
     bossHelps: number
     trades: number
   }
+}
+
+// Private sales figures, only sent to someone who typed the right password.
+export interface SalesData {
+  since: number | null
   sales: Sale[]
   days: { date: string; sales: Sale[] }[] // the last seven days, oldest first
 }
+
+// Where the Sales tab stands: waiting for a password, checking it, showing
+// numbers, told the password was wrong, or unable to reach the server.
+export type SalesStatus = 'locked' | 'loading' | 'open' | 'wrong' | 'offline'
 
 export type TabId = 'live' | 'store' | 'sales'

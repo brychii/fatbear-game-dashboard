@@ -1,25 +1,13 @@
-// Game-wide totals and store sales, for the dashboard's Live and Sales tabs.
+// Game-wide totals for the dashboard's Live tab: fish eaten, coins earned and so on.
 //
 // A script in the game (ServerScriptService.DashboardStats) adds each
-// server's counts to the DataStore "Dashboard_v1" once a minute: one entry of
-// all-time totals, and one entry per day. This function reads the all-time
-// entry and the last seven days. No player names or ids are stored there.
+// server's counts to the DataStore "Dashboard_v1" once a minute. This
+// function returns the public totals only. Sales figures live in the same
+// entry but are private: they are served by sales.js, which asks for a password.
 
 import { asObject, readEntry } from './_roblox.js'
 
-const STORE = 'Dashboard_v1'
-const DAYS = 7
-
-// {"3728030054": {N: 2, Robux: 98}} -> [{robloxId: 3728030054, count: 2, robux: 98}]
-function salesList(sales) {
-  return Object.entries(asObject(sales)).map(([id, sale]) => ({
-    robloxId: Number(id),
-    count: Number(sale?.N) || 0,
-    robux: Number(sale?.Robux) || 0, // 0 for game passes: the game records the count only
-  }))
-}
-
-export function summarize(allTime, days) {
+export function summarize(allTime) {
   const totals = asObject(allTime.Totals)
   const number = (name) => Number(totals[name]) || 0
   return {
@@ -35,17 +23,7 @@ export function summarize(allTime, days) {
       bossHelps: number('BossHelps'),
       trades: number('Trades'),
     },
-    sales: salesList(allTime.Sales),
-    days: days.map(({ date, entry }) => ({ date, sales: salesList(entry?.Sales) })),
   }
-}
-
-// The last seven UTC dates, oldest first, as "20261216" style keys.
-function recentDates(now = new Date()) {
-  return Array.from({ length: DAYS }, (_, index) => {
-    const day = new Date(now.getTime() - (DAYS - 1 - index) * 86400_000)
-    return day.toISOString().slice(0, 10)
-  })
 }
 
 export default async function handler(request, response) {
@@ -56,19 +34,16 @@ export default async function handler(request, response) {
   }
 
   try {
-    const dates = recentDates()
-    const [allTime, ...entries] = await Promise.all([
-      readEntry(STORE, 'Totals', apiKey),
-      ...dates.map((date) => readEntry(STORE, `D${date.replaceAll('-', '')}`, apiKey)),
-    ])
+    const allTime = await readEntry('Dashboard_v1', 'Totals', apiKey)
     if (!allTime) {
-      // The game hasn't saved anything yet (the counting script isn't published, or nobody has played since).
+      // The game hasn't saved anything yet (nobody has played since the counting script was published).
       response.status(404).json({ error: 'no-data' })
       return
     }
 
+    // Let Vercel reuse this answer for a minute so Roblox isn't asked on every page view.
     response.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300')
-    response.status(200).json(summarize(allTime, dates.map((date, index) => ({ date, entry: entries[index] }))))
+    response.status(200).json(summarize(allTime))
   } catch {
     response.status(502).json({ error: 'roblox-unavailable' })
   }
