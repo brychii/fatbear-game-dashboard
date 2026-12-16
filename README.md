@@ -1,35 +1,61 @@
 # Fat Bear Simulator: Game Dashboard
 
-A React and TypeScript dashboard for my Roblox game, Fat Bear Simulator. It shows live player numbers, the game's store with current prices, and a revenue estimator, around a 3D scene built from the game's own models.
+A live dashboard for my Roblox game, [Fat Bear Simulator](https://www.roblox.com/games/102293294473654/Fat-Bear-Simulator), built with React, TypeScript and Three.js.
 
-Game: https://www.roblox.com/games/102293294473654/Fat-Bear-Simulator
+**Live site: https://fatbear-game-dashboard.vercel.app**
 
-## Features
+![The dashboard: a 3D bear standing in the game's river, above live player numbers](docs/dashboard.jpg)
 
-- **Live numbers from Roblox**, refreshed every 30 seconds: players online, visits, favorites, like rating, and progress to the next visit milestone
-- **Live store**: game passes and developer products with their current prices, falling back to a saved list if Roblox cannot be reached
-- **3D scene (Three.js)** using the game's assets: the bear rebuilt from the game's part spec, the pink salmon, the capybara pet and wearable hats
-- **The bear grows using the game's real growth table**, driven by the revenue estimate, and eats a salmon each time an item is added
-- **Wardrobe**: dress the bear in eight hats from the game
-- Search, filter and sort; summary cards and a price-tier chart
-- Revenue estimator with an editable platform fee, saved between visits
-- Responsive layout, and animations that switch off for reduced-motion settings
+## What it shows
 
-## Tech
+- **A 3D scene from the game.** The bear, the Salmon Rapids river, the salmon, the capybara pet and the hats are the game's own models. Salmon swim and leap the way they do in the game; click one and the bear eats it and grows along the game's real growth table.
+- **Live numbers.** Players online, visits, favorites and like rating, refreshed every 30 seconds.
+- **Game-wide totals.** Fish eaten, LB gained, coins earned and more, summed across every server and ticking up as people play.
+- **The weekly mayor election.** This week's candidates, their live share of the vote, and a countdown to the result. The portraits are rendered in the browser from the game's character models.
+- **Leaderboards.** The top ten bears on each of the game's lobby boards.
+- **The store.** Game passes and developer products at their current prices, with search, filters and an earnings estimator.
+- **Sales.** Units and Robux per item with a seven-day chart, behind a password.
 
-React 19, TypeScript, Vite, Three.js. No UI or chart libraries.
+![The mayor election panel, with portraits of the six candidate bears](docs/mayor.jpg)
 
-The 3D models in `public/models` were exported from the game's Blender asset library as GLB files.
+## How it works
 
-## Run it
+```
+Browser (React)  ──>  public Roblox APIs          players, visits, prices
+       │
+       └──────────>  /api/* on Vercel  ──>  Roblox Open Cloud   election, totals, leaderboards, sales
+                     (holds the API key)     (the game's DataStores)
+```
+
+- **Front end:** React 19 and TypeScript, built with Vite. State lives in `App.tsx` and flows down as props; data loading sits in small custom hooks (`useLiveStats`, `useMayor`, `useGameTotals`, `useSales`, and so on) that each poll on a timer and clean up after themselves. No UI or chart libraries: the charts are plain HTML and CSS.
+- **3D:** Three.js inside a React component. One effect builds the scene and tears it down; refs carry the latest props into the animation loop. The river and props are glTF files exported from the game's Blender library, and the bear is rebuilt part by part from the game's rig data.
+- **Server functions:** the files in `api/` run on Vercel. They read the game's saved data through Roblox Open Cloud using an API key that only exists in Vercel's settings, and return just the numbers each panel needs. Sales are only returned when the request carries the right password, which is checked on the server.
+- **In the game:** a small Luau script listens to events the game already fires (fish eaten, fish sold, purchases) and adds each server's counts to a DataStore once a minute. It stores no player names or ids.
+
+## Run it locally
 
 ```bash
 npm install
+```
+
+```bash
 npm run dev
 ```
 
-Roblox does not allow web pages to call its servers directly, so the requests are forwarded: by Vite in development (`vite.config.ts`) and by Vercel rewrites when deployed (`vercel.json`).
+The public Roblox numbers and the 3D scene work straight away. The panels backed by `api/` need the deployed site, because they depend on keys that are not in this repository.
 
-## Notes
+## Project layout
 
-Built in December 2026 with AI assistance (Claude Code).
+| Path | What is in it |
+|---|---|
+| `src/App.tsx` | Owns the state and lays out the page |
+| `src/components/` | One file per panel, plus `BearScene.tsx` for the 3D scene |
+| `src/hooks/` | Data loading and small reusable behaviours |
+| `src/three/` | The bear builder, growth table and mayor portrait renderer |
+| `src/data/` | The store list and the mayor cast |
+| `api/` | Server functions that read the game's data |
+| `public/models/` | 3D models exported from the game |
+
+## Credits
+
+The game, its art and its design are mine. I built this dashboard with Claude Code as a pair programmer.
