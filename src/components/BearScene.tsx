@@ -13,7 +13,8 @@ interface Props {
 }
 
 // A 3D scene drawn with Three.js using the game's own models: the bear (built
-// from the game's part spec), pink salmon, the capybara pet and wearable hats.
+// from the game's part spec), the Salmon Rapids river it stands in, pink salmon,
+// the capybara pet and wearable hats.
 //
 // Three.js is not a React library, so this component is the bridge:
 //   - useRef holds the <div> that Three.js draws into
@@ -40,7 +41,7 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
 
     // --- Scene, camera, renderer, lights ---
     const scene = new THREE.Scene()
-    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 400)
+    const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 1500)
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     container.appendChild(renderer.domElement)
@@ -53,31 +54,66 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
     const box = (w: number, h: number, d: number, color: number) =>
       new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }))
 
-    // --- River, grassy bank, pine trees, clouds ---
-    const water = box(140, 0.6, 60, 0x49c2ea)
-    water.position.set(0, -0.3, 8)
-    scene.add(water)
-    const bank = box(140, 2, 30, 0x86cf62)
-    bank.position.set(0, 0.2, -26)
-    scene.add(bank)
-    for (const [x, tall] of [[-34, 9], [-25, 12], [-17, 8], [16, 11], [24, 8], [33, 12]]) {
-      const trunk = box(1.2, 3, 1.2, 0x8a5a2b)
-      trunk.position.set(x, 2.6, -17)
-      scene.add(trunk)
-      // Three stacked blocks, each smaller than the last, make a blocky pine.
-      for (let level = 0; level < 3; level++) {
-        const leaves = box(5.4 - level * 1.5, tall / 3, 5.4 - level * 1.5, level % 2 ? 0x3f9b57 : 0x35874b)
-        leaves.position.set(x, 4 + (level + 0.5) * (tall / 3), -17)
-        scene.add(leaves)
+    // --- The world: the game's own Salmon Rapids river (waterfall, rapids,
+    // banks and cliffs), exported from the game's files. Its colours are
+    // stored per corner of each face rather than as materials. ---
+    const world = new GLTFLoader()
+    world.load('/models/SalmonRapids.glb', (gltf) => {
+      if (disposed) return
+      let ground: THREE.Mesh | null = null
+      gltf.scene.traverse((object) => {
+        if (!(object instanceof THREE.Mesh)) return
+        const soft = object.name.startsWith('Soft') // pond ripples and the dirt trail are see-through
+        object.material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: soft, opacity: soft ? 0.5 : 1 })
+        if (!soft) ground = object
+        // The stored colours are everyday screen colours (sRGB); convert each
+        // one to the linear values Three.js lights with, or they look washed out.
+        const colors = object.geometry.getAttribute('color')
+        const color = new THREE.Color()
+        for (let i = 0; i < colors.count; i++) {
+          color.setRGB(colors.getX(i), colors.getY(i), colors.getZ(i), THREE.SRGBColorSpace)
+          colors.setXYZ(i, color.r, color.g, color.b)
+        }
+      })
+      scene.add(gltf.scene)
+
+      // Plant pines on the banks. A ray dropped from above each spot finds
+      // the height of the ground there, so every tree stands on the terrain.
+      if (!ground) return
+      const down = new THREE.Raycaster()
+      const spots = [[-30, -6, 11], [-37, -18, 14], [-27, -30, 12], [-41, 4, 10], [-33, -44, 15], [28, -10, 12], [35, -24, 15], [30, -38, 11], [40, 2, 13], [45, -50, 16], [-48, -30, 13], [52, -14, 12]]
+      for (const [x, z, tall] of spots) {
+        down.set(new THREE.Vector3(x, 150, z), new THREE.Vector3(0, -1, 0))
+        const hit = down.intersectObject(ground)[0]
+        if (hit) scene.add(pine(x, hit.point.y, z, tall))
       }
+    })
+
+    // A pine in the game's style: a trunk and four stacked cones.
+    const pine = (x: number, y: number, z: number, tall: number) => {
+      const tree = new THREE.Group()
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, tall * 0.3, 6), new THREE.MeshLambertMaterial({ color: 0x7a4a2a, flatShading: true }))
+      trunk.position.y = tall * 0.15
+      tree.add(trunk)
+      for (let level = 0; level < 4; level++) {
+        const cone = new THREE.Mesh(
+          new THREE.ConeGeometry(tall * (0.3 - level * 0.055), tall * 0.34, 7),
+          new THREE.MeshLambertMaterial({ color: level % 2 ? 0x2f9e6b : 0x278a5c, flatShading: true }),
+        )
+        cone.position.y = tall * (0.36 + level * 0.19)
+        tree.add(cone)
+      }
+      tree.position.set(x, y - 0.3, z)
+      return tree
     }
+
     const clouds = [-30, -4, 22].map((x, index) => {
       const cloud = new THREE.Group()
-      const a = box(9, 2, 3, 0xffffff)
-      const b = box(5, 2, 3, 0xffffff)
-      b.position.set(1, 1.8, 0)
+      const a = box(36, 8, 12, 0xffffff)
+      const b = box(20, 8, 12, 0xffffff)
+      b.position.set(4, 7, 0)
       cloud.add(a, b)
-      cloud.position.set(x, 19 + index * 2, -30)
+      cloud.position.set(x * 3, 105 + index * 6, -260)
       scene.add(cloud)
       return cloud
     })
@@ -253,10 +289,10 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
       // Pull the camera back as the bear gets bigger so it always fits.
       const narrow = camera.aspect < 1.5
       const distance = (narrow ? 27 : 19) * (0.6 + scale * 0.4)
-      camera.position.set(distance * 0.45, 4.5 + scale * 2, distance)
+      camera.position.set(distance * 0.45, 2.2 + scale * 1.6, distance)
       // Wide screens: look a little left so the bear sits right of the title.
       // Narrow screens: look above the bear so it sits below the title.
-      camera.lookAt(narrow ? 0 : -3.5, (narrow ? 5 : 2.6) * scale, 0)
+      camera.lookAt(narrow ? 0 : -3.5, (narrow ? 3.4 : 3.6) * scale, 0)
 
       // A new hat was picked.
       if (hatRef.current !== wornHatId) wearHat(hatRef.current)
@@ -275,7 +311,7 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
         flyingGolden = next.golden
         flight = 0
         if (next.from) launchPoint.copy(next.from)
-        else launchPoint.set(9 + Math.random() * 9, -0.5, 6 + Math.random() * 8)
+        else launchPoint.set(8 + Math.random() * 9, -0.5, 3 + Math.random() * 7)
         splash(launchPoint, 1)
       }
       if (flying && flight < 1) {
@@ -339,7 +375,7 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
         const progress = (t * 0.4 + offset) / 2.6
         jumper.cycle = Math.floor(progress)
         const phase = progress - jumper.cycle // 0 to 1, then repeats
-        fish.position.set(-30 + phase * 60, Math.sin(phase * Math.PI) * 7 - 2, lane)
+        fish.position.set(-19 + phase * 38, Math.sin(phase * Math.PI) * 7 - 2, lane) // bank to bank
         fish.rotation.z = Math.cos(phase * Math.PI) * 0.9
         // A caught fish is gone until its next leap. The golden one is rare:
         // it only shows up on every third leap.
@@ -351,9 +387,8 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
         pet.rotation.y = Math.sin(t * 0.8) * 0.3 + 0.9
       }
       clouds.forEach((cloud, index) => {
-        cloud.position.x = ((cloud.position.x + 0.012 * (index + 1) + 60) % 120) - 60
+        cloud.position.x = ((cloud.position.x + 0.03 * (index + 1) + 200) % 400) - 200
       })
-      water.position.y = -0.3 + Math.sin(t * 1.5) * 0.05
 
       renderer.render(scene, camera)
       frameId = requestAnimationFrame(animate)
