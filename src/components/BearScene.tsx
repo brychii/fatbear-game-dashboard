@@ -459,8 +459,8 @@ export function BearScene({ weightLb, feedCount, hat, onEat, onPoke }: Props) {
       caught.back = clock.elapsedTime + (caught.golden ? 14 + Math.random() * 10 : 2.5)
       caught.model.visible = false
     }
-    // The cursor is a 3D bear paw, built from blocks like the bear's own
-    // paws. It lives in a small scene of its own that is drawn on top of the
+    // The cursor is a 3D bear paw, drawn where the pointer is.
+    // It lives in a small scene of its own that is drawn on top of the
     // main one, so nothing can ever hide it. The normal cursor is switched off
     // over the scene (in the CSS).
     const pawScene = new THREE.Scene()
@@ -469,23 +469,37 @@ export function BearScene({ weightLb, feedCount, hat, onEat, onPoke }: Props) {
     pawLight.position.set(-4, 8, 10)
     pawScene.add(pawLight)
     const paw = new THREE.Group()
-    const fur = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(140 / 255, 94 / 255, 61 / 255, THREE.SRGBColorSpace) })
-    const pad = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(92 / 255, 60 / 255, 41 / 255, THREE.SRGBColorSpace) })
-    const block = (w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material)
+    // A soft, rounded paw seen pad-side on: a brown palm with four toes, tan
+    // pads for contrast, and a dark outline so it reads against any background.
+    const fur = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(150 / 255, 100 / 255, 64 / 255, THREE.SRGBColorSpace) })
+    const pad = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(226 / 255, 178 / 255, 132 / 255, THREE.SRGBColorSpace) })
+    const outline = new THREE.MeshBasicMaterial({ color: 0x1f2a44, side: THREE.BackSide })
+    const ball = new THREE.SphereGeometry(1, 24, 16)
+    // One rounded piece: a unit ball stretched to (w, h, d). Fur pieces also
+    // get a slightly larger dark copy drawn inside-out behind them: the outline.
+    const blob = (material: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, outlined = false) => {
+      const mesh = new THREE.Mesh(ball, material)
+      mesh.scale.set(w, h, d)
       mesh.position.set(x, y, z)
       paw.add(mesh)
+      if (outlined) {
+        const edge = new THREE.Mesh(ball, outline)
+        edge.scale.set(w + 0.07, h + 0.07, d + 0.07)
+        edge.position.set(x, y, z)
+        paw.add(edge)
+      }
     }
-    block(1, 0.9, 0.5, fur, 0, 0, 0) // palm
-    block(0.52, 0.42, 0.12, pad, 0, -0.08, 0.3) // palm pad
-    ;[-0.39, -0.13, 0.13, 0.39].forEach((x, i) => {
-      const lift = i === 0 || i === 3 ? 0.52 : 0.62 // the two middle toes sit higher
-      block(0.23, 0.34, 0.46, fur, x, lift, 0)
-      block(0.14, 0.16, 0.1, pad, x, lift, 0.27)
+    blob(fur, 0.56, 0.5, 0.24, 0, -0.1, 0, true) // palm
+    blob(pad, 0.33, 0.27, 0.1, 0, -0.14, 0.18) // palm pad
+    ;[-0.5, -0.18, 0.18, 0.5].forEach((x, i) => {
+      const y = i === 0 || i === 3 ? 0.42 : 0.6 // the toes sit in an arc
+      blob(fur, 0.2, 0.23, 0.2, x, y, 0, true)
+      blob(pad, 0.11, 0.13, 0.08, x, y, 0.15)
     })
     paw.visible = false
     pawScene.add(paw)
     const pawTarget = new THREE.Vector3()
+    const PAW_SIZE = 0.7
     let overFish = false
     let swipe = 0 // 1 at a click, falling to 0: the paw swats forward and back
 
@@ -776,10 +790,10 @@ export function BearScene({ weightLb, feedCount, hat, onEat, onPoke }: Props) {
         swipe = Math.max(0, swipe - delta * 4.5)
         paw.position.copy(pawTarget)
         paw.quaternion.copy(camera.quaternion)
-        paw.rotateX(-0.45 - Math.sin(swipe * Math.PI) * 0.9)
-        paw.rotateY(0.35)
-        paw.rotateZ(overFish ? Math.sin(t * 14) * 0.18 : 0.12)
-        paw.scale.setScalar(0.62 * (overFish ? 1.3 : 1) * (1 + Math.sin(swipe * Math.PI) * 0.25))
+        paw.rotateX(-0.12 - Math.sin(swipe * Math.PI) * 0.8)
+        paw.rotateY(0.28)
+        paw.rotateZ(-0.2 + (overFish ? Math.sin(t * 14) * 0.16 : 0))
+        paw.scale.setScalar(PAW_SIZE * (overFish ? 1.25 : 1) * (1 + Math.sin(swipe * Math.PI) * 0.2))
       }
 
       renderer.autoClear = true
