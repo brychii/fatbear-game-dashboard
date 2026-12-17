@@ -413,6 +413,7 @@ export function BearScene({ weightLb, feedCount, hat, onEat, onPoke }: Props) {
 
     const onPointerDown = (event: PointerEvent) => {
       const caught = fishUnder(event) // also aims the ray for the checks below
+      swipe = 1
       if (!caught) {
         // A click on the bear is a pat: it wiggles, hops and hearts float up.
         bearMiddle.set(0, bear.root.position.y, 0)
@@ -458,12 +459,48 @@ export function BearScene({ weightLb, feedCount, hat, onEat, onPoke }: Props) {
       caught.back = clock.elapsedTime + (caught.golden ? 14 + Math.random() * 10 : 2.5)
       caught.model.visible = false
     }
-    // The cursor is a bear paw; it changes to a grabbing paw over a fish.
+    // The cursor is a 3D bear paw, built from blocks like the bear's own
+    // paws. It lives in a small scene of its own that is drawn on top of the
+    // main one, so nothing can ever hide it. The normal cursor is switched off
+    // over the scene (in the CSS).
+    const pawScene = new THREE.Scene()
+    pawScene.add(new THREE.HemisphereLight(0xffffff, 0x9a7b5c, 2))
+    const pawLight = new THREE.DirectionalLight(0xffffff, 1.6)
+    pawLight.position.set(-4, 8, 10)
+    pawScene.add(pawLight)
+    const paw = new THREE.Group()
+    const fur = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(140 / 255, 94 / 255, 61 / 255, THREE.SRGBColorSpace) })
+    const pad = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(92 / 255, 60 / 255, 41 / 255, THREE.SRGBColorSpace) })
+    const block = (w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material)
+      mesh.position.set(x, y, z)
+      paw.add(mesh)
+    }
+    block(1, 0.9, 0.5, fur, 0, 0, 0) // palm
+    block(0.52, 0.42, 0.12, pad, 0, -0.08, 0.3) // palm pad
+    ;[-0.39, -0.13, 0.13, 0.39].forEach((x, i) => {
+      const lift = i === 0 || i === 3 ? 0.52 : 0.62 // the two middle toes sit higher
+      block(0.23, 0.34, 0.46, fur, x, lift, 0)
+      block(0.14, 0.16, 0.1, pad, x, lift, 0.27)
+    })
+    paw.visible = false
+    pawScene.add(paw)
+    const pawTarget = new THREE.Vector3()
+    let overFish = false
+    let swipe = 0 // 1 at a click, falling to 0: the paw swats forward and back
+
     const onPointerMove = (event: PointerEvent) => {
-      renderer.domElement.classList.toggle('can-catch', fishUnder(event) !== undefined)
+      overFish = fishUnder(event) !== undefined // also aims the ray at the pointer
+      // Touch screens have no hovering pointer, so the paw is for mice and pens.
+      paw.visible = event.pointerType !== 'touch'
+      pawTarget.copy(raycaster.ray.origin).addScaledVector(raycaster.ray.direction, 8)
+    }
+    const onPointerLeave = () => {
+      paw.visible = false
     }
     renderer.domElement.addEventListener('pointerdown', onPointerDown)
     renderer.domElement.addEventListener('pointermove', onPointerMove)
+    renderer.domElement.addEventListener('pointerleave', onPointerLeave)
 
     const animate = () => {
       const delta = Math.min(clock.getDelta(), 0.05) // seconds since the last frame
@@ -733,7 +770,24 @@ export function BearScene({ weightLb, feedCount, hat, onEat, onPoke }: Props) {
         cloud.position.x = ((cloud.position.x + 0.03 * (index + 1) + 200) % 400) - 200
       })
 
+      // The paw cursor: follow the pointer, face the camera with a slight
+      // tilt so its depth shows, grow a little over a fish, and swat on a click.
+      if (paw.visible) {
+        swipe = Math.max(0, swipe - delta * 4.5)
+        paw.position.copy(pawTarget)
+        paw.quaternion.copy(camera.quaternion)
+        paw.rotateX(-0.45 - Math.sin(swipe * Math.PI) * 0.9)
+        paw.rotateY(0.35)
+        paw.rotateZ(overFish ? Math.sin(t * 14) * 0.18 : 0.12)
+        paw.scale.setScalar(0.62 * (overFish ? 1.3 : 1) * (1 + Math.sin(swipe * Math.PI) * 0.25))
+      }
+
+      renderer.autoClear = true
       renderer.render(scene, camera)
+      // Draw the paw over the finished picture without wiping it.
+      renderer.autoClear = false
+      renderer.clearDepth()
+      renderer.render(pawScene, camera)
       frameId = requestAnimationFrame(animate)
     }
     animate()
@@ -745,6 +799,7 @@ export function BearScene({ weightLb, feedCount, hat, onEat, onPoke }: Props) {
       observer.disconnect()
       renderer.domElement.removeEventListener('pointerdown', onPointerDown)
       renderer.domElement.removeEventListener('pointermove', onPointerMove)
+      renderer.domElement.removeEventListener('pointerleave', onPointerLeave)
       renderer.dispose()
       container.removeChild(renderer.domElement)
     }
