@@ -500,7 +500,7 @@ export function BearScene({ weightLb, feedCount, hat, onEat, onPoke }: Props) {
     paw.visible = false
     pawScene.add(paw)
     const pawTarget = new THREE.Vector3()
-    const PAW_SIZE = 0.7
+    const PAW_SIZE = 0.35
     let overFish = false
     let swipe = 0 // 1 at a click, falling to 0: the paw swats forward and back
 
