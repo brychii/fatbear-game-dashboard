@@ -144,7 +144,7 @@ export function BearScene({ weightLb, feedCount, hat, onEat, onPoke }: Props) {
               if (object instanceof THREE.Mesh) {
                 const old = (object.material as THREE.MeshStandardMaterial).color
                 const color = new THREE.Color().setRGB(old.r, old.g, old.b, THREE.SRGBColorSpace)
-                object.material = new THREE.MeshLambertMaterial({ color })
+                object.material = new THREE.MeshLambertMaterial({ color, name: object.material.name })
               }
             })
             resolve(gltf.scene)
@@ -192,10 +192,19 @@ export function BearScene({ weightLb, feedCount, hat, onEat, onPoke }: Props) {
     load('PinkSalmon').then((salmon) => {
       if (disposed) return
       salmon.scale.setScalar(0.45)
-      // A golden salmon: the same model with every surface painted gold.
+      // A golden salmon: the same model with its body painted gold. The eyes
+      // and smile keep their own colours, and each body facet keeps its
+      // lighter or darker shade so the fish still has its shape.
+      const FACE = new Set(['Material_9', 'Material_110', 'Material_111', 'Material_109', 'Material_108'])
       const gold = salmon.clone()
       gold.traverse((object) => {
-        if (object instanceof THREE.Mesh) object.material = new THREE.MeshLambertMaterial({ color: 0xffc928, emissive: 0x6b4700 })
+        if (!(object instanceof THREE.Mesh) || FACE.has(object.material.name)) return
+        const original = (object.material as THREE.MeshLambertMaterial).color
+        const brightness = (original.r + original.g + original.b) / 3
+        object.material = new THREE.MeshLambertMaterial({
+          color: new THREE.Color(0xffc928).multiplyScalar(0.7 + brightness * 0.6),
+          emissive: 0x5a3c00,
+        })
       })
       for (let i = 0; i < 5; i++) {
         const golden = i === 4
