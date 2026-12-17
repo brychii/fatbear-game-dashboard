@@ -81,21 +81,6 @@ export function buildBear() {
   const hatAnchor = new THREE.Group()
   holders.Head.add(hatAnchor)
 
-  // The inside of the mouth: a dark red block on the front of the muzzle that
-  // is flat (hidden) when the mouth is shut and grows downward as it opens.
-  const mouthInside = new THREE.Mesh(
-    new THREE.BoxGeometry(0.08, 1, 1.3),
-    new THREE.MeshLambertMaterial({ color: 0x6e1f2b }),
-  )
-  mouthInside.visible = false
-  hatAnchor.add(mouthInside)
-  function setMouthOpen(amount: number) {
-    const height = Math.min(1, Math.max(0, amount)) * 0.55
-    mouthInside.visible = height > 0.03
-    mouthInside.scale.y = Math.max(height, 0.01)
-    mouthInside.position.set(1.69, -0.42 - height / 2, 0)
-  }
-
   // Resize and reposition every part for a given size and fatness.
   function setGrowth(scale: number, fat: number) {
     for (const [name, spec] of Object.entries(PARTS)) {
@@ -120,5 +105,5 @@ export function buildBear() {
   }
 
   setGrowth(1, 1)
-  return { root, head: holders.Head, mouth: holders.Mouth, hatAnchor, setGrowth, setMouthOpen }
+  return { root, head: holders.Head, mouth: holders.Mouth, hatAnchor, setGrowth }
 }

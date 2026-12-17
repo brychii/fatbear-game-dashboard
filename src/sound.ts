@@ -30,3 +30,16 @@ export function playEat(golden: boolean) {
     // Sound is a nicety; if the browser blocks it the page carries on silently.
   }
 }
+
+// Short sounds for clicks in the scene: patting the bear, splashing the water, grabbing a fish.
+export function playPoke(kind: 'pet' | 'splash' | 'catch') {
+  try {
+    audio ??= new AudioContext()
+    if (audio.state === 'suspended') void audio.resume()
+    if (kind === 'pet') [520, 780].forEach((note, i) => beep(note, note * 1.2, i * 0.08, 0.12, 'sine', 0.09))
+    if (kind === 'splash') beep(900, 200, 0, 0.18, 'triangle', 0.06)
+    if (kind === 'catch') beep(300, 900, 0, 0.12, 'triangle', 0.08)
+  } catch {
+    // Sound is a nicety; if the browser blocks it the page carries on silently.
+  }
+}

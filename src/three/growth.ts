@@ -12,6 +12,8 @@ const STAGES = [
   { name: 'Fat Bear King', lb: 1_000_000, scale: 2.45, fat: 1.85 },
 ]
 
+export const STAGE_NAMES = STAGES.map((stage) => stage.name)
+
 // Which named stage a weight is in, and how far along it is to the next one.
 // The stage names are this dashboard's own labels for the game's size steps.
 export function stageFor(weightLb: number) {

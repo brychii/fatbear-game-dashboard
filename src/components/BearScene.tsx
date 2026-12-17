@@ -10,6 +10,7 @@ interface Props {
   feedCount: number // goes up by one each time the bear should be thrown a salmon
   hat: HatId
   onEat: (golden: boolean) => void // called at the moment the bear bites a salmon
+  onPoke: (kind: 'pet' | 'splash' | 'catch') => void // called when a click lands on the bear, the water or a fish
 }
 
 // A 3D scene drawn with Three.js using the game's own models: the bear (built
@@ -20,19 +21,21 @@ interface Props {
 //   - useRef holds the <div> that Three.js draws into
 //   - one useEffect builds the scene once and tears it down on exit
 //   - refs carry the latest props into the animation loop without rebuilding
-export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
+export function BearScene({ weightLb, feedCount, hat, onEat, onPoke }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const weightRef = useRef(weightLb)
   const feedRef = useRef(feedCount)
   const hatRef = useRef(hat)
   const onEatRef = useRef(onEat)
+  const onPokeRef = useRef(onPoke)
 
   useEffect(() => {
     weightRef.current = weightLb
     feedRef.current = feedCount
     hatRef.current = hat
     onEatRef.current = onEat
-  }, [weightLb, feedCount, hat, onEat])
+    onPokeRef.current = onPoke
+  }, [weightLb, feedCount, hat, onEat, onPoke])
 
   useEffect(() => {
     const container = containerRef.current
@@ -373,9 +376,80 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
       raycaster.setFromCamera(pointer, camera)
       return school.find((fish) => !fish.away && fish.sink < 0.3 && raycaster.ray.distanceToPoint(fish.model.position) < 2.6)
     }
+    // Click effects. Hearts float up when the bear is patted; a ring pops
+    // where a fish is grabbed. Both always turn to face the camera.
+    const heartShape = new THREE.Shape()
+    heartShape.moveTo(0, -0.5)
+    heartShape.bezierCurveTo(-1.1, 0.2, -0.5, 1.0, 0, 0.45)
+    heartShape.bezierCurveTo(0.5, 1.0, 1.1, 0.2, 0, -0.5)
+    const hearts = Array.from({ length: 10 }, () => {
+      const mesh = new THREE.Mesh(
+        new THREE.ShapeGeometry(heartShape),
+        new THREE.MeshBasicMaterial({ color: 0xff7a9c, transparent: true, opacity: 0, depthTest: false }),
+      )
+      mesh.visible = false
+      mesh.renderOrder = 5
+      scene.add(mesh)
+      return { mesh, velocity: new THREE.Vector3(), life: 0 }
+    })
+    const pops = Array.from({ length: 4 }, () => {
+      const mesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.8, 1, 24),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthTest: false }),
+      )
+      mesh.visible = false
+      mesh.renderOrder = 5
+      scene.add(mesh)
+      return { mesh, life: 0 }
+    })
+    let nextPop = 0
+    let hop = 0 // 1 when the bear starts a hop, falling to 0 as it lands
+    let wiggle = 0 // 1 when the bear is patted, fading out
+    let shake = 0 // a small camera jolt on each bite
+    let bearScale = 1
+    const waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -SURFACE)
+    const clickPoint = new THREE.Vector3()
+    const bearMiddle = new THREE.Vector3()
+
     const onPointerDown = (event: PointerEvent) => {
-      const caught = fishUnder(event)
-      if (!caught) return
+      const caught = fishUnder(event) // also aims the ray for the checks below
+      if (!caught) {
+        // A click on the bear is a pat: it wiggles, hops and hearts float up.
+        bearMiddle.set(0, bear.root.position.y, 0)
+        if (raycaster.ray.distanceToPoint(bearMiddle) < 3 * bearScale) {
+          wiggle = 1
+          hop = 1
+          hearts.forEach((heart, i) => {
+            heart.mesh.position.set((Math.random() - 0.5) * 3 * bearScale, bear.root.position.y + (1.5 + Math.random() * 2) * bearScale, 1)
+            heart.velocity.set((Math.random() - 0.5) * 2.5, 2.5 + Math.random() * 2, 0)
+            heart.life = 1 + i * 0.04
+            heart.mesh.visible = true
+          })
+          onPokeRef.current('pet')
+          return
+        }
+        // A click on open water makes a splash that startles nearby fish into leaping away.
+        if (raycaster.ray.intersectPlane(waterPlane, clickPoint) && inWater(clickPoint.x, clickPoint.z, 0)) {
+          splash(clickPoint, 0.9)
+          ripple(clickPoint.x, clickPoint.z, 4)
+          ripple(clickPoint.x, clickPoint.z, 2.2)
+          school.forEach((fish) => {
+            if (fish.away || fish.leap || Math.hypot(fish.x - clickPoint.x, fish.z - clickPoint.z) > 9) return
+            fish.heading = fish.target = Math.atan2(fish.z - clickPoint.z, fish.x - clickPoint.x)
+            fish.nextLeap = 0
+          })
+          onPokeRef.current('splash')
+        }
+        return
+      }
+      // A fish was grabbed: a ring pops, sparks fly and the bear hops for it.
+      const pop = pops[nextPop++ % pops.length]
+      pop.mesh.position.copy(caught.model.position)
+      pop.life = 1
+      pop.mesh.visible = true
+      burst(confetti, caught.model.position, 0.7, 7)
+      hop = 1
+      onPokeRef.current('catch')
       // The caught fish is gone; a new one swims up somewhere else shortly.
       queue.push({ from: caught.model.position.clone(), golden: caught.golden })
       caught.away = true
@@ -398,6 +472,7 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
       // Grow smoothly: ease the displayed weight towards the real one.
       shownWeight += (weightRef.current - shownWeight) * 0.06
       const { scale, fat } = growthFor(shownWeight)
+      bearScale = scale
       bear.setGrowth(scale, fat)
 
       // Idle motion: breathing, a slow look-around and a wagging head.
@@ -454,6 +529,7 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
         if (flight === 1) {
           snack.visible = false
           gulp = 1
+          shake = 1
           splash(mouthPoint, 0.45) // crumbs fly from the bite
           onEatRef.current(flyingGolden)
         }
@@ -467,9 +543,36 @@ export function BearScene({ weightLb, feedCount, hat, onEat }: Props) {
       // times, each one smaller, with a little hop. The whole bear is scaled
       // evenly so no part of the face is stretched out of shape.
       const chew = gulp * Math.abs(Math.sin(gulp * 16))
-      bear.setMouthOpen(Math.max(anticipation, chew * 0.6))
       bear.root.scale.setScalar(1 + chew * 0.035)
       bear.root.position.y += chew * 0.35 * scale
+
+      // Hops and pats from clicks: a quick jump, and a happy side-to-side wiggle.
+      hop = Math.max(0, hop - delta * 2.4)
+      wiggle = Math.max(0, wiggle - delta * 1.2)
+      bear.root.position.y += Math.sin((1 - hop) * Math.PI) * (hop > 0 ? 1.5 : 0) * scale
+      bear.root.rotation.z = Math.sin(t * 22) * 0.1 * wiggle
+      // Each bite gives the camera a tiny jolt.
+      shake = Math.max(0, shake - delta * 5)
+      camera.position.x += (Math.random() - 0.5) * 0.35 * shake
+      camera.position.y += (Math.random() - 0.5) * 0.35 * shake
+
+      hearts.forEach((heart) => {
+        if (heart.life <= 0) return
+        heart.life -= delta * 0.9
+        heart.mesh.position.addScaledVector(heart.velocity, delta)
+        heart.mesh.quaternion.copy(camera.quaternion)
+        heart.mesh.scale.setScalar((0.5 + (1 - Math.min(1, heart.life)) * 0.5) * 0.9)
+        ;(heart.mesh.material as THREE.MeshBasicMaterial).opacity = Math.min(1, heart.life * 2)
+        if (heart.life <= 0) heart.mesh.visible = false
+      })
+      pops.forEach((pop) => {
+        if (pop.life <= 0) return
+        pop.life -= delta * 3
+        pop.mesh.quaternion.copy(camera.quaternion)
+        pop.mesh.scale.setScalar(0.6 + (1 - pop.life) * 3.2)
+        ;(pop.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, pop.life)
+        if (pop.life <= 0) pop.mesh.visible = false
+      })
 
       // Reaching a new growth stage sets off confetti above the bear.
       const stage = stageFor(weightRef.current).index

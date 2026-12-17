@@ -11,6 +11,7 @@ interface Props {
   soundOn: boolean
   onFeed: () => void
   onEat: (golden: boolean) => number // returns the weight gained, to show on screen
+  onPoke: (kind: 'pet' | 'splash' | 'catch') => void // a click on the bear, the water or a fish
   onToggleSound: () => void
 }
 
@@ -22,7 +23,7 @@ interface Popup {
 }
 
 // The banner at the top: the 3D scene with the title, controls and the bear's weight on top of it.
-export function Hero({ weightLb, feedCount, hat, soundOn, onFeed, onEat, onToggleSound }: Props) {
+export function Hero({ weightLb, feedCount, hat, soundOn, onFeed, onEat, onPoke, onToggleSound }: Props) {
   const shownWeight = useCountUp(weightLb)
   const stage = stageFor(weightLb)
 
@@ -39,7 +40,7 @@ export function Hero({ weightLb, feedCount, hat, soundOn, onFeed, onEat, onToggl
 
   return (
     <header className="hero">
-      <BearScene weightLb={weightLb} feedCount={feedCount} hat={hat} onEat={handleEat} />
+      <BearScene weightLb={weightLb} feedCount={feedCount} hat={hat} onEat={handleEat} onPoke={onPoke} />
       <div className="hero-text">
         <img className="hero-logo" src="/logo.png" alt="Fat Bear Simulator" />
         <h1>

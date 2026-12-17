@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { estimateEarnings } from './estimate'
 import { useLiveStats } from './hooks/useLiveStats'
 import { useLeaderboards } from './hooks/useLeaderboards'
@@ -7,7 +7,9 @@ import { useMayor } from './hooks/useMayor'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { useSales } from './hooks/useSales'
 import { useStoreItems } from './hooks/useStoreItems'
-import { playEat } from './sound'
+import { playEat, playPoke } from './sound'
+import { stageFor } from './three/growth'
+import { HAT_ORDER } from './three/hats'
 import type { HatId, ItemKind, SortKey, TabId } from './types'
 import { Filters } from './components/Filters'
 import { FunStats } from './components/FunStats'
@@ -50,6 +52,8 @@ export default function App() {
   // The feeding game: weight gained from salmon, and whether sound is on.
   const [snackLb, setSnackLb] = useLocalStorage('fatbear.snackLb', 0)
   const [soundOn, setSoundOn] = useLocalStorage('fatbear.sound', true)
+  // The highest growth stage reached so far. Hats unlock by stage and stay unlocked.
+  const [bestStage, setBestStage] = useLocalStorage('fatbear.bestStage', 0)
 
   // Goes up by one each time the bear should be thrown a salmon.
   const [feedCount, setFeedCount] = useState(0)
@@ -92,6 +96,19 @@ export default function App() {
     [setSnackLb, soundOn],
   )
 
+  // Reaching a new stage unlocks its hat, and the bear puts it on straight away.
+  const stageIndex = stageFor(weightLb).index
+  useEffect(() => {
+    if (stageIndex > bestStage) {
+      setBestStage(stageIndex)
+      setHat(HAT_ORDER[stageIndex].id)
+    }
+  }, [stageIndex, bestStage, setBestStage, setHat])
+
+  // A hat saved from before it was locked is not worn until it is earned.
+  const hatStage = HAT_ORDER.findIndex((option) => option.id === hat)
+  const wornHat: HatId = hatStage > bestStage ? 'none' : hat
+
   // Add the id if it is missing, remove it if it is already there.
   function toggleSelected(robloxId: number) {
     const adding = !selectedIds.includes(robloxId)
@@ -106,14 +123,15 @@ export default function App() {
       <Hero
         weightLb={weightLb}
         feedCount={feedCount}
-        hat={hat}
+        hat={wornHat}
         soundOn={soundOn}
         onFeed={() => setFeedCount((count) => count + 1)}
         onEat={handleEat}
+        onPoke={(kind) => soundOn && playPoke(kind)}
         onToggleSound={() => setSoundOn(!soundOn)}
       />
 
-      <Wardrobe hat={hat} onChange={setHat} />
+      <Wardrobe hat={wornHat} bestStage={bestStage} onChange={setHat} />
 
       <Tabs tab={tab} onChange={setTab} />
 
