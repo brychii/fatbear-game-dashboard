@@ -469,32 +469,33 @@ export function BearScene({ weightLb, feedCount, hat, onEat, onPoke }: Props) {
     pawLight.position.set(-4, 8, 10)
     pawScene.add(pawLight)
     const paw = new THREE.Group()
-    // A soft, rounded paw seen pad-side on: a brown palm with four toes, tan
-    // pads for contrast, and a dark outline so it reads against any background.
+    // A blocky paw, like the bear's own, seen pad-side on: a brown palm with
+    // four square toes, tan pads for contrast, and a dark outline so it reads
+    // against any background.
     const fur = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(150 / 255, 100 / 255, 64 / 255, THREE.SRGBColorSpace) })
     const pad = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(226 / 255, 178 / 255, 132 / 255, THREE.SRGBColorSpace) })
-    const outline = new THREE.MeshBasicMaterial({ color: 0x1f2a44, side: THREE.BackSide })
-    const ball = new THREE.SphereGeometry(1, 24, 16)
-    // One rounded piece: a unit ball stretched to (w, h, d). Fur pieces also
-    // get a slightly larger dark copy drawn inside-out behind them: the outline.
-    const blob = (material: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, outlined = false) => {
-      const mesh = new THREE.Mesh(ball, material)
+    const outline = new THREE.MeshBasicMaterial({ color: 0x1f2a44 })
+    const cube = new THREE.BoxGeometry(1, 1, 1)
+    // One block: a unit cube stretched to (w, h, d). Fur blocks also get a
+    // thin dark plate, slightly larger, behind them: an even outline.
+    const block = (material: THREE.Material, w: number, h: number, d: number, x: number, y: number, z: number, outlined = false) => {
+      const mesh = new THREE.Mesh(cube, material)
       mesh.scale.set(w, h, d)
       mesh.position.set(x, y, z)
       paw.add(mesh)
       if (outlined) {
-        const edge = new THREE.Mesh(ball, outline)
-        edge.scale.set(w + 0.07, h + 0.07, d + 0.07)
-        edge.position.set(x, y, z)
+        const edge = new THREE.Mesh(cube, outline)
+        edge.scale.set(w + 0.12, h + 0.12, 0.04)
+        edge.position.set(x, y, z - d / 2)
         paw.add(edge)
       }
     }
-    blob(fur, 0.56, 0.5, 0.24, 0, -0.1, 0, true) // palm
-    blob(pad, 0.33, 0.27, 0.1, 0, -0.14, 0.18) // palm pad
-    ;[-0.5, -0.18, 0.18, 0.5].forEach((x, i) => {
-      const y = i === 0 || i === 3 ? 0.42 : 0.6 // the toes sit in an arc
-      blob(fur, 0.2, 0.23, 0.2, x, y, 0, true)
-      blob(pad, 0.11, 0.13, 0.08, x, y, 0.15)
+    block(fur, 1.2, 0.9, 0.4, 0, -0.14, 0, true) // palm
+    block(pad, 0.66, 0.46, 0.1, 0, -0.18, 0.22) // palm pad
+    ;[-0.48, -0.16, 0.16, 0.48].forEach((x, i) => {
+      const y = i === 0 || i === 3 ? 0.6 : 0.72 // the two middle toes sit higher
+      block(fur, 0.22, 0.3, 0.36, x, y, 0, true)
+      block(pad, 0.13, 0.17, 0.1, x, y, 0.2)
     })
     paw.visible = false
     pawScene.add(paw)
@@ -646,7 +647,13 @@ export function BearScene({ weightLb, feedCount, hat, onEat, onPoke }: Props) {
         const { model } = fish
         // Hidden fish wait below, then come back up at a new spot.
         if (fish.away) {
-          if (t < fish.back) return
+          if (t < fish.back) {
+            // Still hiding: keep diving until it is out of sight, then wait.
+            fish.sink += (1 - fish.sink) * Math.min(1, delta * 3)
+            model.position.y = SURFACE - 0.25 - fish.sink * 2.6
+            model.visible = fish.sink < 0.97
+            return
+          }
           const spot = randomSpot(bearClear + 2)
           fish.x = spot.x
           fish.z = spot.z
