@@ -58,4 +58,4 @@ The public Roblox numbers and the 3D scene work straight away. The panels backed
 
 ## Credits
 
-The game, its art and its design are mine. I built this dashboard with Claude Code as a pair programmer.
+The game, its art and its design are mine.
