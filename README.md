@@ -44,6 +44,19 @@ npm run dev
 
 The public Roblox numbers and the 3D scene work straight away. The panels backed by `api/` need the deployed site, because they depend on keys that are not in this repository.
 
+## Tests
+
+```bash
+npm test
+```
+
+49 tests, run with Vitest, and run again by GitHub Actions on every push:
+
+- **Calculations:** the earnings estimate, the bear's growth table and stage thresholds, and number formatting.
+- **Roblox data:** live prices are merged with the local store list, items that are off sale or parked at a placeholder price are left out, and a failed request is reported so the page can fall back.
+- **Server functions:** the election, totals, sales and leaderboard endpoints, against simulated Roblox replies. This includes the cases that matter most: a missing key, Roblox refusing, a wrong sales password, and sales never appearing in the public totals.
+- **Components:** the wardrobe locks and unlocks hats by stage, and the election panel shows shares, the leader and the countdown.
+
 ## Project layout
 
 | Path | What is in it |
@@ -54,6 +67,7 @@ The public Roblox numbers and the 3D scene work straight away. The panels backed
 | `src/three/` | The bear builder, growth table and mayor portrait renderer |
 | `src/data/` | The store list and the mayor cast |
 | `api/` | Server functions that read the game's data |
+| `tests/` | Automated tests |
 | `public/models/` | 3D models exported from the game |
 
 ## Credits
