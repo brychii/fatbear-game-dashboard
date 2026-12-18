@@ -62,6 +62,14 @@ export default function App() {
   // The feeding game: weight gained from salmon, and whether sound is on.
   const [snackLb, setSnackLb] = useLocalStorage('fatbear.snackLb', 0)
   const [soundOn, setSoundOn] = useLocalStorage('fatbear.sound', true)
+
+  // Light or dark. 'system' follows the device until the visitor uses the switch.
+  const [theme, setTheme] = useLocalStorage<'system' | 'light' | 'dark'>('fatbear.theme', 'system')
+  useEffect(() => {
+    if (theme === 'system') document.documentElement.removeAttribute('data-theme')
+    else document.documentElement.setAttribute('data-theme', theme)
+  }, [theme])
+  const isDark = theme === 'dark' || (theme === 'system' && typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches)
   // The highest growth stage reached so far. Hats unlock by stage and stay unlocked.
   const [bestStage, setBestStage] = useLocalStorage('fatbear.bestStage', 0)
 
@@ -136,6 +144,24 @@ export default function App() {
           <h1>Fat Bear Simulator</h1>
           <p>Game dashboard</p>
         </div>
+        <button
+          type="button"
+          className="theme"
+          aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          onClick={() => setTheme(isDark ? 'light' : 'dark')}
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            {isDark ? (
+              <>
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+              </>
+            ) : (
+              <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+            )}
+          </svg>
+        </button>
         <a className="topbar-link" href="https://www.roblox.com/games/102293294473654/Fat-Bear-Simulator" target="_blank" rel="noreferrer">
           Play on Roblox
         </a>

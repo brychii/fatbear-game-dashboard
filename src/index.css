@@ -20,8 +20,9 @@
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--ink);
 }
+/* Dark follows the device unless the visitor has picked a theme with the switch in the top bar. */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme='light']) {
     color-scheme: dark;
     --page: #0b0b0b;
     --surface: #191919;
@@ -39,6 +40,24 @@
     --shadow: none;
   }
 }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface: #191919;
+  --surface-2: #232323;
+  --ink: #efefef;
+  --ink-2: #9c9c9c;
+  --hairline: #303030;
+  --axis: #474747;
+  --border: rgba(255, 255, 255, 0.1);
+  --accent: #338ced;
+  --accent-soft: #1757ac;
+  --accent-wash: #0e3d7e;
+  --good-text: #53c556;
+  --danger: #eb6263;
+  --shadow: none;
+}
+:root[data-theme='light'] { color-scheme: light; }
 
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; background: var(--page); font-size: 14px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
@@ -62,8 +81,10 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .topbar-logo { width: 40px; height: 40px; border-radius: 10px; object-fit: cover; border: 1px solid var(--border); }
 .topbar h1 { font-size: 18px; font-weight: 650; letter-spacing: -0.01em; line-height: 1.2; }
 .topbar p { font-size: 13px; color: var(--ink-2); }
-.topbar-link { margin-left: auto; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600; text-decoration: none; }
+.topbar-link { padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 600; text-decoration: none; }
 .topbar-link:hover { background: var(--surface-2); }
+.theme { margin-left: auto; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
+.theme:hover { background: var(--surface-2); }
 
 /* ---------- The bear scene ---------- */
 .hero { position: relative; height: 380px; overflow: hidden; border-radius: 14px; border: 1px solid var(--border); background: linear-gradient(180deg, #6fcaf5 0%, #b9ecff 62%, #4cc3e8 62%); margin-bottom: 12px; }
