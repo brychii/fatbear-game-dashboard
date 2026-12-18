@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import leaderboards, { weekId } from '../api/leaderboards.js'
 import mayor, { summarize as summarizeElection } from '../api/mayor.js'
 import sales from '../api/sales.js'
-import stats, { summarize as summarizeStats } from '../api/stats.js'
+import stats, { recentDates, summarize as summarizeStats } from '../api/stats.js'
 
 // A stand-in for Vercel's response object that records what was sent.
 function fakeResponse() {
@@ -91,6 +91,31 @@ describe('game-wide totals', () => {
     expect(sent.code).toBe(200)
     expect(JSON.stringify(sent.body)).not.toContain('147')
     expect(sent.body.sales).toBeUndefined()
+  })
+
+  it('lists the last seven days, oldest first, ending today', () => {
+    const dates = recentDates(new Date('2026-12-18T06:00:00Z'))
+    expect(dates).toHaveLength(7)
+    expect(dates[0]).toBe('2026-12-12')
+    expect(dates.at(-1)).toBe('2026-12-18')
+  })
+
+  it('returns a day of zeros for a day the game saved nothing', () => {
+    const result = summarizeStats({ Totals: { FishEaten: 9 } }, [
+      { date: '2026-12-15', entry: null },
+      { date: '2026-12-16', entry: { Totals: { FishEaten: 9, LB: 120.5 }, Sales: { 1: { N: 2, Robux: 98 } } } },
+    ])
+    expect(result.days[0]).toEqual({ date: '2026-12-15', totals: expect.objectContaining({ fishEaten: 0, lb: 0 }) })
+    expect(result.days[1].totals).toMatchObject({ fishEaten: 9, lb: 120.5 })
+    expect(JSON.stringify(result)).not.toContain('98') // a day's sales stay private too
+  })
+
+  it('reads the all-time entry and one entry per day', async () => {
+    const fetchMock = mockRoblox({ Totals: { Totals: { FishEaten: 3 } } })
+    const { response, sent } = fakeResponse()
+    await stats({}, response)
+    expect(fetchMock).toHaveBeenCalledTimes(8)
+    expect(sent.body.days).toHaveLength(7)
   })
 
   it('answers 404 before the game has saved anything', async () => {

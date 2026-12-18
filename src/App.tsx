@@ -14,6 +14,7 @@ import type { HatId, ItemKind, SortKey, TabId } from './types'
 import { Filters } from './components/Filters'
 import { FunStats } from './components/FunStats'
 import { Hero } from './components/Hero'
+import { Insights } from './components/Insights'
 import { ItemGrid } from './components/ItemGrid'
 import { Leaderboards } from './components/Leaderboards'
 import { LiveStats } from './components/LiveStats'
@@ -23,6 +24,7 @@ import { RevenueEstimator } from './components/RevenueEstimator'
 import { Sales } from './components/Sales'
 import { SummaryCards } from './components/SummaryCards'
 import { Tabs } from './components/Tabs'
+import { Today } from './components/Today'
 import { Wardrobe } from './components/Wardrobe'
 
 // App owns all the state and passes it down to the components as props.
@@ -138,7 +140,9 @@ export default function App() {
       {tab === 'live' && (
         <>
           <LiveStats stats={stats} status={statsStatus} />
+          <Today totals={totals} />
           <FunStats totals={totals} status={totalsStatus} />
+          <Insights totals={totals} />
           <MayorElection election={election} status={electionStatus} />
           <Leaderboards boards={boards} />
         </>

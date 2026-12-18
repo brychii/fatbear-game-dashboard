@@ -355,3 +355,34 @@ button { font: inherit; font-weight: 900; cursor: pointer; color: inherit; }
 .hat { display: inline-flex; align-items: center; gap: 5px; }
 .hat.locked { background: #eef1f6; color: #8a93a8; border-style: dashed; border-color: #aab2c4; cursor: default; }
 .hat-stage { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; padding: 1px 6px; border-radius: 999px; background: #dfe4ee; }
+
+/* ---------- Today ---------- */
+.today, .insights { margin-bottom: 24px; }
+.today h2, .insights h2 { margin: 0; font-size: 18px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.03em; }
+.today-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 22px; align-items: start; }
+.today-rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.today-rows li { background: var(--cream); border: 3px solid var(--line); border-left: 12px solid var(--tile); border-radius: 16px; box-shadow: 0 5px 0 var(--line); padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; }
+.today-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.today-top strong { font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.today-label { font-size: 13px; font-weight: 800; color: var(--muted); }
+.today-track { height: 12px; background: #fff; border: 2px solid var(--line); border-radius: 999px; overflow: hidden; }
+.today-fill { height: 100%; background: var(--tile); transition: width 0.6s ease; }
+.today-compare { font-size: 12px; font-weight: 700; color: var(--muted); }
+.week h2 { font-size: 15px; margin-bottom: 10px; }
+.day.is-today .day-bar { background: linear-gradient(180deg, #7ee08f, #2f9a4b); }
+.day.is-today .day-label { color: var(--navy); }
+
+/* ---------- By the numbers ---------- */
+.insight-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.insight { display: flex; flex-direction: column; background: var(--navy); color: #fff; border: 3px solid var(--line); border-radius: 16px; box-shadow: 0 5px 0 #0b1226; padding: 12px 16px; }
+.insight-value { font-size: 28px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.insight-label { font-size: 14px; font-weight: 800; margin-top: 2px; }
+.insight-note { font-size: 12px; font-weight: 600; color: #b9c4dd; }
+@media (max-width: 900px) {
+  .today-layout { grid-template-columns: 1fr; }
+  .insight-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px) {
+  .today-rows { grid-template-columns: 1fr; }
+  .insight-value { font-size: 22px; }
+}

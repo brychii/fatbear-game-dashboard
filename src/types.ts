@@ -56,19 +56,22 @@ export interface Sale {
 }
 
 // Game-wide totals, as returned by this site's own public /api/stats.
+export interface Counters {
+  fishEaten: number
+  lb: number
+  coins: number
+  fishSold: number
+  boxes: number
+  levelUps: number
+  bossHelps: number
+  trades: number
+}
+
 export interface GameTotals {
   since: number | null // when the game began counting, in Unix seconds
   updated: number | null
-  totals: {
-    fishEaten: number
-    lb: number
-    coins: number
-    fishSold: number
-    boxes: number
-    levelUps: number
-    bossHelps: number
-    trades: number
-  }
+  totals: Counters // everything since counting began
+  days: { date: string; totals: Counters }[] // the last seven UTC days, oldest first; the last one is today
 }
 
 // Private sales figures, only sent to someone who typed the right password.
