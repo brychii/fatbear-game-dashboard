@@ -30,7 +30,7 @@ export function nearestIndex(points: { t: number }[], t: number) {
 // Evenly spaced times for the bottom axis, on round hours or minutes.
 export function timeTicks(start: number, end: number, wanted = 6) {
   const span = end - start
-  const steps = [15, 30, 60, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400]
+  const steps = [60, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400]
   const step = steps.find((candidate) => span / candidate <= wanted) ?? 86400
   const ticks: number[] = []
   for (let t = Math.ceil(start / step) * step; t <= end; t += step) ticks.push(t)
