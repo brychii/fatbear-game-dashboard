@@ -13,6 +13,11 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      // The site's own server functions don't run under `npm run dev`, so borrow the live site's.
+      '/api': {
+        target: 'https://fatbear-game-dashboard.vercel.app',
+        changeOrigin: true,
+      },
       '/rbx-games': {
         target: 'https://games.roblox.com',
         changeOrigin: true,

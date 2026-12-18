@@ -4,6 +4,9 @@ import { useLiveStats } from './hooks/useLiveStats'
 import { useLeaderboards } from './hooks/useLeaderboards'
 import { useGameTotals } from './hooks/useGameTotals'
 import { useMayor } from './hooks/useMayor'
+import { usePlayerHistory } from './hooks/usePlayerHistory'
+import { useSamples } from './hooks/useSamples'
+import { useServers } from './hooks/useServers'
 import { useLocalStorage } from './hooks/useLocalStorage'
 import { useSales } from './hooks/useSales'
 import { useStoreItems } from './hooks/useStoreItems'
@@ -19,6 +22,7 @@ import { ItemGrid } from './components/ItemGrid'
 import { Leaderboards } from './components/Leaderboards'
 import { LiveStats } from './components/LiveStats'
 import { MayorElection } from './components/MayorElection'
+import { Players } from './components/Players'
 import { PriceChart } from './components/PriceChart'
 import { RevenueEstimator } from './components/RevenueEstimator'
 import { Sales } from './components/Sales'
@@ -36,6 +40,10 @@ export default function App() {
   const { totals, status: totalsStatus } = useGameTotals()
   const sales = useSales()
   const boards = useLeaderboards()
+  const playerHistory = usePlayerHistory()
+  const servers = useServers()
+  // Every refresh of the live numbers is kept, to draw players online since the page was opened.
+  const playerSamples = useSamples(stats?.playing ?? null, stats)
 
   // Which tab of the lower half is showing.
   const [tab, setTab] = useState<TabId>('live')
@@ -122,6 +130,17 @@ export default function App() {
 
   return (
     <main className="app">
+      <header className="topbar">
+        <img className="topbar-logo" src="/logo.png" alt="" />
+        <div className="topbar-title">
+          <h1>Fat Bear Simulator</h1>
+          <p>Game dashboard</p>
+        </div>
+        <a className="topbar-link" href="https://www.roblox.com/games/102293294473654/Fat-Bear-Simulator" target="_blank" rel="noreferrer">
+          Play on Roblox
+        </a>
+      </header>
+
       <Hero
         weightLb={weightLb}
         feedCount={feedCount}
@@ -140,6 +159,7 @@ export default function App() {
       {tab === 'live' && (
         <>
           <LiveStats stats={stats} status={statsStatus} />
+          <Players stats={stats} history={playerHistory} session={playerSamples} servers={servers} />
           <Today totals={totals} />
           <FunStats totals={totals} status={totalsStatus} />
           <Insights totals={totals} />

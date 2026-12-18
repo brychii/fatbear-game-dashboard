@@ -36,7 +36,7 @@ export function MayorElection({ election, status }: Props) {
   return (
     <section className="mayor" aria-label="Mayor election">
       <div className="mayor-head">
-        <h2>Mayor Election</h2>
+        <h2>Mayor election</h2>
         <span className={`source is-${status}`}>
           {status === 'live' && `Live votes from the game: ${election?.totalVotes.toLocaleString()} cast`}
           {status === 'loading' && 'Checking the ballot box…'}
@@ -52,7 +52,7 @@ export function MayorElection({ election, status }: Props) {
         <p className="mayor-office">
           {inOffice ? (
             <>
-              In office: <strong style={{ color: inOffice.color }}>{inOffice.name}</strong>, term {election.term}
+              In office: <strong>{inOffice.name}</strong>, term {election.term}
             </>
           ) : (
             <>The office is empty. This is the first election.</>

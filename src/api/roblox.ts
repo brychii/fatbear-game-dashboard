@@ -1,6 +1,7 @@
-import type { GameStats, StoreItem } from '../types'
+import type { GameServer, GameStats, StoreItem } from '../types'
 
 const UNIVERSE_ID = 10768903938
+const PLACE_ID = 102293294473654
 
 // Some products are parked at a huge placeholder price so nobody buys them.
 // Anything at or above this is treated as not really for sale.
@@ -70,4 +71,18 @@ export async function fetchStoreItems(known: StoreItem[]): Promise<StoreItem[]> 
   }
 
   return live
+}
+
+// Every public server that is running right now, fullest first.
+export async function fetchServers(): Promise<GameServer[]> {
+  const reply = await getJson(`/rbx-games/v1/games/${PLACE_ID}/servers/Public?limit=100&sortOrder=Desc`)
+  return (reply.data as GameServer[])
+    .map((server) => ({
+      id: server.id,
+      playing: server.playing ?? 0,
+      maxPlayers: server.maxPlayers ?? 0,
+      fps: server.fps ?? 0,
+      ping: server.ping ?? 0,
+    }))
+    .sort((a, b) => b.playing - a.playing)
 }

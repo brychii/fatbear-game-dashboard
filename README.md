@@ -10,6 +10,8 @@ A live dashboard for my Roblox game, [Fat Bear Simulator](https://www.roblox.com
 
 - **A 3D scene from the game.** The bear, the Salmon Rapids river, the salmon, the capybara pet and the hats are the game's own models. Salmon swim and leap the way they do in the game; click one and the bear eats it and grows along the game's real growth table.
 - **Live numbers.** Players online, visits, favorites and like rating, refreshed every 30 seconds.
+- **Players and servers.** Players online over the last 24 hours, the peak and average, the peak for each day of the week, and every running server with how full it is, its frame rate and its ping. Roblox only reports the current count, so the game records it every 10 minutes and the chart is drawn from that.
+- **Today against yesterday.** Fish eaten, LB gained, coins earned and boxes opened so far today, each measured against yesterday's total, with a seven-day chart.
 - **Game-wide totals.** Fish eaten, LB gained, coins earned and more, summed across every server and ticking up as people play.
 - **The weekly mayor election.** This week's candidates, their live share of the vote, and a countdown to the result. The portraits are rendered in the browser from the game's character models.
 - **Leaderboards.** The top ten bears on each of the game's lobby boards.
@@ -54,8 +56,8 @@ npm test
 
 - **Calculations:** the earnings estimate, the bear's growth table and stage thresholds, number formatting, and the averages and day-to-day comparisons shown on the Live tab.
 - **Roblox data:** live prices are merged with the local store list, items that are off sale or parked at a placeholder price are left out, and a failed request is reported so the page can fall back.
-- **Server functions:** the election, totals, sales and leaderboard endpoints, against simulated Roblox replies. This includes the cases that matter most: a missing key, Roblox refusing, a wrong sales password, and sales never appearing in the public totals.
-- **Components:** the wardrobe locks and unlocks hats by stage, and the election panel shows shares, the leader and the countdown.
+- **Server functions:** the election, totals, player history, sales and leaderboard endpoints, against simulated Roblox replies. This includes the cases that matter most: a missing key, Roblox refusing, a wrong sales password, and sales never appearing in the public totals.
+- **Components:** the wardrobe locks and unlocks hats by stage, the election panel shows shares, the leader and the countdown, and the players panel lists servers and switches from this visit's readings to recorded history.
 
 ## Project layout
 

@@ -39,15 +39,8 @@ export function Hero({ weightLb, feedCount, hat, soundOn, onFeed, onEat, onPoke,
   )
 
   return (
-    <header className="hero">
+    <section className="hero" aria-label="The bear">
       <BearScene weightLb={weightLb} feedCount={feedCount} hat={hat} onEat={handleEat} onPoke={onPoke} />
-      <div className="hero-text">
-        <img className="hero-logo" src="/logo.png" alt="Fat Bear Simulator" />
-        <h1>
-          Game <span>Dashboard</span>
-        </h1>
-      </div>
-
       {popups.map((popup) => (
         <span
           key={popup.id}
@@ -86,6 +79,6 @@ export function Hero({ weightLb, feedCount, hat, soundOn, onFeed, onEat, onPoke,
           {stage.next ? `Next: ${stage.next.name} at ${stage.next.lb.toLocaleString()} LB` : 'Biggest size reached'}
         </span>
       </div>
-    </header>
+    </section>
   )
 }

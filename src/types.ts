@@ -94,3 +94,25 @@ export interface Board {
   unit: 'lb' | 'seconds'
   entries: { rank: number; value: number; name: string; username: string | null; avatar: string | null }[]
 }
+
+// Player counts over time, as returned by this site's own /api/players.
+export interface PlayerHistory {
+  slotSeconds: number
+  points: { t: number; players: number; servers: number }[] // the last 24 hours, one per 10-minute slot
+  days: { date: string; peak: number | null; average: number | null }[] // the last seven UTC days, oldest first
+}
+
+// One running server of the game, from Roblox's public server list.
+export interface GameServer {
+  id: string
+  playing: number
+  maxPlayers: number
+  fps: number
+  ping: number
+}
+
+// One reading on a line chart: a time in Unix seconds and a value.
+export interface Sample {
+  t: number
+  value: number
+}

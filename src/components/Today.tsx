@@ -7,11 +7,11 @@ interface Props {
   totals: GameTotals | null
 }
 
-const ROWS: { key: keyof Counters; label: string; color: string }[] = [
-  { key: 'fishEaten', label: 'Fish eaten', color: '#ff8fa0' },
-  { key: 'lb', label: 'LB gained', color: '#4cc46a' },
-  { key: 'coins', label: 'Coins earned', color: '#ffd23c' },
-  { key: 'boxes', label: 'Bear Boxes opened', color: '#f29b1d' },
+const ROWS: { key: keyof Counters; label: string }[] = [
+  { key: 'fishEaten', label: 'Fish eaten' },
+  { key: 'lb', label: 'LB gained' },
+  { key: 'coins', label: 'Coins earned' },
+  { key: 'boxes', label: 'Bear Boxes opened' },
 ]
 
 const weekday = (date: string) =>
@@ -44,7 +44,7 @@ export function Today({ totals }: Props) {
             const before = yesterday?.totals[row.key] ?? 0
             const share = shareOfYesterday(value, before)
             return (
-              <li key={row.key} style={{ '--tile': row.color } as React.CSSProperties}>
+              <li key={row.key}>
                 <div className="today-top">
                   <span className="today-label">{row.label}</span>
                   <strong>{bigNumber(value)}</strong>
@@ -66,7 +66,7 @@ export function Today({ totals }: Props) {
         </ul>
 
         <div className="panel week">
-          <h2>Fish eaten, last 7 days</h2>
+          <h3>Fish eaten, last 7 days</h3>
           <div className="day-chart">
             {totals.days.map((day, index) => (
               <div key={day.date} className={index === totals.days.length - 1 ? 'day is-today' : 'day'} title={`${day.totals.fishEaten.toLocaleString()} fish`}>

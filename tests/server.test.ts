@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import leaderboards, { weekId } from '../api/leaderboards.js'
 import mayor, { summarize as summarizeElection } from '../api/mayor.js'
+import players, { summarize as summarizePlayers } from '../api/players.js'
 import sales from '../api/sales.js'
 import stats, { recentDates, summarize as summarizeStats } from '../api/stats.js'
 
@@ -189,5 +190,49 @@ describe('leaderboards', () => {
     await leaderboards({}, response)
     const obby = sent.body.boards.find((board: any) => board.id === 'Obby')
     expect(obby.entries).toEqual([{ rank: 1, value: 41.25, name: 'Bear One', username: 'bearone', avatar: null }])
+  })
+})
+
+describe('player history', () => {
+  const dayStart = Date.UTC(2026, 11, 18) / 1000
+  const days = [
+    { date: '2026-12-17', entry: null },
+    { date: '2026-12-18', entry: { Slots: { 3: { P: 7, S: 1 }, 4: { P: 19, S: 2 }, 6: { P: 5, S: 1 } } } },
+  ]
+
+  it('is null until the game has recorded something', () => {
+    expect(summarizePlayers([{ date: '2026-12-18', entry: null }], dayStart + 5000)).toBeNull()
+  })
+
+  it('starts at the first recording and counts an unrecorded slot after it as zero players', () => {
+    const result = summarizePlayers(days, dayStart + 7 * 600 + 30)!
+    expect(result.points.map((point: any) => point.players)).toEqual([7, 19, 0, 5])
+    expect(result.points[0].t).toBe(dayStart + 3 * 600)
+    expect(result.points[1].servers).toBe(2)
+  })
+
+  it('leaves out the slot in progress until servers have had time to report', () => {
+    const early = summarizePlayers(days, dayStart + 6 * 600 + 30)!
+    expect(early.points.at(-1).players).toBe(0) // slot 5; slot 6 began 30 seconds ago
+    const later = summarizePlayers(days, dayStart + 6 * 600 + 150)!
+    expect(later.points.at(-1).players).toBe(5)
+  })
+
+  it('gives each day a peak and an average, and nothing for days before recording began', () => {
+    const result = summarizePlayers(days, dayStart + 7 * 600 + 30)!
+    expect(result.days[0]).toEqual({ date: '2026-12-17', peak: null, average: null })
+    expect(result.days[1]).toEqual({ date: '2026-12-18', peak: 19, average: 7.8 }) // (7 + 19 + 0 + 5) / 4
+  })
+
+  it('answers 404 before the first recording and 503 without an API key', async () => {
+    mockRoblox({})
+    const first = fakeResponse()
+    await players({}, first.response)
+    expect(first.sent.code).toBe(404)
+
+    vi.stubEnv('ROBLOX_API_KEY', '')
+    const second = fakeResponse()
+    await players({}, second.response)
+    expect(second.sent.code).toBe(503)
   })
 })
